@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="510" viewBox="0 0 1120 510">
+<rect x="0" y="0" width="1120" height="510" rx="20" fill="#f8fafc"/>
+<text x="40" y="46" font-family="Noto Sans SC" font-size="26" font-weight="700" fill="#142c43">先拆开收益，再验证最终组合</text>
+<text x="40" y="78" font-family="Noto Sans SC" font-size="17" fill="#536779">固定输入、评估集与硬件；各分支只改变一个主要因素</text>
+<rect x="40" y="196" width="215" height="115" rx="18" fill="#e2eaf2" stroke="#7890a6" stroke-width="2"/>
+<text x="65" y="234" font-family="Noto Sans SC" font-size="23" font-weight="700" fill="#142c43">A　复现基线</text>
+<text x="65" y="267" font-family="Noto Sans SC" font-size="18" fill="#536779">原权重与输出路径</text>
+<text x="65" y="294" font-family="Noto Sans SC" font-size="18" fill="#536779">固定精度与运行时</text>
+<polyline points="255,252 310,252 310,158 370,158" fill="none" stroke="#5082b5" stroke-width="3"/>
+<polyline points="310,252 370,252" fill="none" stroke="#5082b5" stroke-width="3"/>
+<polyline points="310,252 310,350 370,350" fill="none" stroke="#5082b5" stroke-width="3"/>
+<polygon points="379,158 366,152 366,164" fill="#5082b5"/><polygon points="379,252 366,246 366,258" fill="#5082b5"/><polygon points="379,350 366,344 366,356" fill="#5082b5"/>
+<rect x="385" y="117" width="310" height="80" rx="16" fill="#e5f0ff" stroke="#5082b5" stroke-width="2"/>
+<text x="409" y="150" font-family="Noto Sans SC" font-size="21" fill="#204e7e">B　SFT / LoRA</text>
+<text x="409" y="178" font-family="Noto Sans SC" font-size="17" fill="#204e7e">证据可见时，学习任务边界</text>
+<rect x="385" y="212" width="310" height="80" rx="16" fill="#fff0d1" stroke="#cc9a37" stroke-width="2"/>
+<text x="409" y="245" font-family="Noto Sans SC" font-size="21" fill="#674c17">C　量化</text>
+<text x="409" y="273" font-family="Noto Sans SC" font-size="17" fill="#674c17">比较精度误差与部署速度</text>
+<rect x="385" y="308" width="310" height="80" rx="16" fill="#eee7fa" stroke="#9472b9" stroke-width="2"/>
+<text x="409" y="341" font-family="Noto Sans SC" font-size="21" fill="#614380">D　Jev 候选打分</text>
+<text x="409" y="369" font-family="Noto Sans SC" font-size="17" fill="#614380">固定权重与精度，取消文本生成</text>
+<polyline points="695,158 750,158 750,252 808,252" fill="none" stroke="#7890a6" stroke-width="3"/>
+<polyline points="695,252 750,252" fill="none" stroke="#7890a6" stroke-width="3"/>
+<polyline points="695,350 750,350 750,252" fill="none" stroke="#7890a6" stroke-width="3"/>
+<polygon points="817,252 804,246 804,258" fill="#7890a6"/>
+<rect x="823" y="189" width="260" height="126" rx="18" fill="#dff3eb" stroke="#52a48b" stroke-width="2"/>
+<text x="847" y="225" font-family="Noto Sans SC" font-size="22" font-weight="700" fill="#145c49">E　组合与重新校准</text>
+<text x="847" y="258" font-family="Noto Sans SC" font-size="18" fill="#145c49">内容级质量与关键类回归</text>
+<text x="847" y="286" font-family="Noto Sans SC" font-size="18" fill="#145c49">固定负载与整条链路成本</text>
+<circle cx="64" cy="450" r="19" fill="#142c43"/>
+<text x="57" y="457" font-family="Noto Sans SC" font-size="21" fill="#ffffff">!</text>
+<text x="98" y="446" font-family="Noto Sans SC" font-size="18" fill="#142c43">量化 vLLM 对比原版 Photon 会混入运行时变化，应补同运行时对照。</text>
+<text x="98" y="476" font-family="Noto Sans SC" font-size="17" fill="#536779">分支收益不能直接相加；最终组合可能改变分数、阈值、批处理行为和质量。</text>
+</svg>

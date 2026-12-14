@@ -1,0 +1,3 @@
+[console_scripts]
+evi-state-representation-smoke = evi_state.training.representation_smoke:main
+evi-state-smoke = evi_state.training.smoke:main

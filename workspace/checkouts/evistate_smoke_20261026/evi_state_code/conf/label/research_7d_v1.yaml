@@ -1,0 +1,19 @@
+contract_version: research_7d_label_contract_v1
+source_table: security_dm.dwd_evistate_label_path_di
+review_available_time_field: label_available_time
+required_sidecar_fields:
+  - maturity_time
+  - appeal_status
+  - censor_flag
+final_appeal_statuses:
+  - none
+  - upheld
+record_statuses:
+  active: active
+  retracted: retracted
+mapping_version: null
+mappings: []
+status: blocked
+blockers:
+  - maturity_appeal_censor_sidecar_missing
+  - approved_label_mapping_missing
