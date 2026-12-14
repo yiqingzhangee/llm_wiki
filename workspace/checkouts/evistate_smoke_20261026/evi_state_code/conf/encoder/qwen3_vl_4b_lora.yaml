@@ -1,0 +1,8 @@
+base_model: Qwen/Qwen3-VL-4B-Instruct
+base_model_revision: main
+official_framework_executable: qwen-vl-finetune
+adapter_path: outputs/qwen_lora_adapter
+rank: 8
+alpha: 16
+dropout: 0.05
+target_modules: [q_proj, v_proj]

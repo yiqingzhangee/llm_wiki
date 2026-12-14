@@ -1,0 +1,33 @@
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Operating-system metadata
+.DS_Store
+
+# Local Claude permissions
+.claude/settings.local.json
+
+# Training outputs and local data
+outputs/
+artifacts/
+*.log
+.env
+.env.*
+
+# Restricted legacy experiment material
+archive/code_v2/
+
+# Local Claude state
+.claude/
+
+# Generated archives and paper builds
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.venv/
+**/outputs/
+docs/paper/**/paper.pdf

@@ -1,0 +1,97 @@
+<h1>Questions for the 1on1</h1>
+<h2>1. Visual labels</h2>
+<p>In the human-reviewed training data, how do we check that each positive label is supported by what Moondream can see? How do we resolve disagreements on suggestive content and distinguish the visual screening label from the downstream policy label?</p>
+<h2>2. Fine-tuning priorities</h2>
+<p>Which false-negative and false-positive categories should we tackle first, based on frequency and business impact? What does the Trend vs Non-Trend breakdown show, and which failures need better frame selection or inputs rather than fine-tuning?</p>
+<h2>3. Evaluation protocol</h2>
+<p>For the versioned benchmark and train/validation sets, what checks cover video-level separation, near-duplicates, and a later time window? How will we measure annotation agreement and regressions in critical categories?</p>
+<h2>4. Fallback and pre-filters</h2>
+<p>What should happen when YOLO scores or frames are missing, or when Moondream is uncertain, times out, or fails? How will we measure risks missed before frame extraction and the recall lost by additional pre-filters?</p>
+<h2>5. Quantization and LoRA</h2>
+<p>Which actual checkpoint, weight/activation precisions, calibration data, and LoRA modules will we use? Which training, export, and serving path supports that combination? Can we add a same-runtime comparison to separate quantization gains from the Photon-to-vLLM change?</p>
+<h2>6. Jev quality and capacity</h2>
+<p>How does Jev affect classification quality, candidate-order sensitivity, label wording, and threshold calibration? Under representative sustained load, what are the end-to-end p99, timeout rate, and load-shedding rate?</p>
+<h2>7. Acceptance criteria</h2>
+<p>What numerical quality, latency, capacity, and cost thresholds must the final pipeline meet? Which first experiment should we run, and what result would make us keep the baseline or roll back?</p>
+<hr/>
+<h1>项目与技术说明</h1>
+<h2>一、项目要解决什么，Moondream 放在哪里</h2>
+<p>现有内容管线先用行为、文本和低成本视觉模型选候选，再交给更昂贵的 VLM/LLM 做政策审核。行为与文本信号缺少视觉证据，YOLO 对细微、变化中的性暗示内容也会漏检。这个项目要用 Moondream 补充值得送审的视觉候选。当前重点是 ANSA；Scam、Gambling 属于后续可探索方向。</p>
+<p>Moondream 的输出是视觉筛选信号。下游继续结合完整信息判断是否满足政策，包括设计提到的 redirection vector 等条件。因此，“画面有可疑视觉信号”“需要送审”和“最终违规”应分别记录。</p>
+<whiteboard type="svg" path="@./route.svg"/>
+<p>设计 §2 的分流是：YOLO NudeNet 的 nudity 分数 ≥0.90 时直接送下游；nudity 或 non-nudity 分数落在 0.30–0.90 区间时进入 Moondream。non-nudity 标签可以提供性暗示候选。行为分数或轻量 NSFW 分类器是资源不足时的候选前置过滤，阈值还要验证。低分、分数缺失、抽帧失败及模型失败的最终处理规则尚未完整确认。</p>
+<p>抽帧时已丢失的证据，Moondream 无法恢复。评估时要同时检查已进入模型的帧，以及前置没有送进来的内容；只测中间分数区间，会遗漏整条链路的损失。</p>
+<h2>二、模型、数据与项目进度</h2>
+<p>主候选是 Moondream 3.1 9B-A2B：约 9B 总参数、每 token 约 2B 激活参数的 MoE。另一个候选是约 2B 的稠密模型，设计把它作为 challenger。2B 在部分 P/R 和效率指标上接近 9B，边界错例较弱，是否能靠微调补齐仍待实验。</p>
+<p>激活参数量主要描述一次计算涉及的规模。MoE 的其他专家权重通常仍需驻留或被管理，还存在专家路由和访存开销。不能按“激活 2B”估算全部显存，也不能直接把它当成 2B dense 的成本。</p>
+<table><thead><tr><th><p>数据</p></th><th><p>已知用途与口径</p></th></tr></thead><tbody>
+<tr><td><p>538 条人工复核样本</p></td><td><p>276 ANSA、262 no_risk，包含穿着完整但有性暗示的正例。是设计中可信度最高的比较集；性暗示边界的标注一致性仍需量化。</p></td></tr>
+<tr><td><p>Creation Health：2,101 条</p></td><td><p>Seed 1.6 标注，191 正例、1,910 负例；教师使用图像和多项文本。作者回复确认：仅用于相对评估，实际微调使用人审数据。</p></td></tr>
+<tr><td><p>生产样本与已知漏检集</p></td><td><p>用于候选恢复、送审量和生产精度分析。模型命中集、挑选后的阳性集、随机流量应分别报告，不能共用一个生产质量结论。</p></td></tr>
+</tbody></table>
+<p>Creation Health 的名称里有 “Training Golden”，但名称不能改变作者已说明的用途。教师看了学生不可见的标题、简介等信息时，其阳性标签也未必能由纯图像判断。后续若扩充教师数据，应让教师按学生输入给出视觉标签，或由人工判断该样本是否具备可见证据。</p>
+<p>Phase 1 的任务已勾选完成，包括版本化人审 golden set、代表性样本、困难负例与边界样本、训练/验证划分、基线比较及小流量测试。文档中的去重描述包括同一 item、同帧序号与 URL 去重；这还不足以证明同视频多帧、近重复和时间外测试均已隔离。</p>
+<p>Phase 2 已完成 Jev + Photon 的时延实验。量化 vLLM 对比原版 Photon、固定负载下的并发与批处理调优等仍待完成。Phase 3 的错例优先级、人审标签扩充、LoRA 兼容性与训练、未微调基线对照、最终组合验收和回滚产物均待完成。质量、端到端 p99、稳态容量的上线门槛仍是 TBD。</p>
+<h2>三、现有结果能说明什么</h2>
+<table><thead><tr><th><p>结果</p></th><th><p>应如何理解</p></th></tr></thead><tbody>
+<tr><td><p>538 人审集：9B P=77.33%，R=56.31%；2B P=72.88%，R=62.62%</p></td><td><p>这组数据上，9B 精确率较高，2B 召回率较高。选择模型还要比较关键错例、阈值曲线和同召回成本。</p></td></tr>
+<tr><td><p>113 条未被送审的已知阳性内容：恢复 100 条，88.50%</p></td><td><p>这是已抽到帧、经人工挑选的阳性内容恢复率。没有覆盖抽帧前遗漏，也不能直接当作全业务召回增益。</p></td></tr>
+<tr><td><p>473 条已知漏检内容：全帧 230/473=48.63%；中间分数候选 193/473=40.80%</p></td><td><p>分流会减少可恢复内容。应使用内容 ID 作为分母，并保留每条内容的抽帧与命中记录。</p></td></tr>
+<tr><td><p>3,000 个 Moondream 命中帧，归属 1,405 条内容；人审阳性 141 条，10.04%</p></td><td><p>这是所抽命中内容的人审精度。当前路径 30 日的内容处罚率中位数为 5.33%、帧处罚率为 2.38%，属于另一种运营代理指标，不能据此宣称真实精度翻倍。</p></td></tr>
+</tbody></table>
+<p>在 §4.2 的 1,800 QPS 假设下，按 40.80% 恢复率对齐，Moondream 路径预计送下游 47.55 QPS，YOLO-only 为 232.72 QPS，下降 79.57%。这是该假设与选定漏检集下的送审量推算，尚不是完整管线 GPU 成本实测。</p>
+<p>FACE_FEMALE 排除实验又使用了不同对照：恢复从 198/473（41.86%）降至 171/473（36.15%），损失 27 条内容、5.71 个百分点，进入 Moondream 的流量减少 60.30%。按 36.15% 对齐后，下游流量预计从 76.16 降至 18.90 QPS，下降 75.18%。排除后的命中率尚未实测；该排除不影响高分旁路。分析还排除了约 5.5 万条 YOLO 分数缺失记录。</p>
+<p>设计 Summary 把 36.15% 与 79.57% 放在同一句，和 §4.2 的具体表格尚未同步。本手册按具体实验表区分两组数字，避免把 40.80% 的收益套到 36.15% 上。</p>
+<p>另一个容量估算来自 2026-11-15 快照：移除重复的现有触发条件后，Moondream 峰值输入约 180 QPS。若单张 L40S 以 15 QPS 为目标，预计需要约 12–14 张卡。它与前面 1,800 QPS 的分析假设属于不同快照；卡数也仍依赖稳态容量测试。</p>
+<p>评论中还提出用 Seed 1.6 当 judge，再通过 Rogan–Gladen 公式校正阳性比例：p=(p_obs+specificity−1)/(sensitivity+specificity−1)。这个估计依赖 judge 的灵敏度、特异度能迁移到当前流量，且分母不能接近零；仍需人审校准和不确定性估计。评论里的 13.3% 是假设数值示例，不能当成项目实测精度或“数学确定”的真值。</p>
+<h2>四、Jev 为什么快，服务瓶颈在哪里</h2>
+<p>原路径生成 JSON 分类和理由，约 25–42 个输出 token；Jev 对候选标签打分，生成 0 个输出 token。实验使用同一 Moondream 3.1 9B 权重与 tokenizer，没有训练；MOONDREAM_JEV_ROTATIONS=1 表示只用一种候选顺序，输入为 834 token。</p>
+<table><thead><tr><th><p>单图处理阶段</p></th><th><p>原路径 median / p99</p></th><th><p>Jev median / p99</p></th></tr></thead><tbody>
+<tr><td><p>视觉编码</p></td><td><p>9.58 / 35.01 ms</p></td><td><p>11.09 / 37.87 ms</p></td></tr>
+<tr><td><p>文本 prefill</p></td><td><p>25.64 / 27.62 ms</p></td><td><p>26.35 / 28.36 ms</p></td></tr>
+<tr><td><p>自回归生成</p></td><td><p>132.76 / 212.99 ms</p></td><td><p>0 / 0 ms</p></td></tr>
+<tr><td><p>单图总处理</p></td><td><p>193.44 / 287.66 ms</p></td><td><p>41.05 / 70.05 ms</p></td></tr>
+</tbody></table>
+<p>总处理 median 加速 4.71 倍、p99 加速 4.11 倍，主要来自去掉自回归解码，视觉编码与 prefill 基本没有改善。分项 p99 不应相加推导总 p99。接下来要检查候选顺序、标签措辞与长度、分数归一化和阈值变化是否影响质量；单个候选顺序的速度测试没有回答这些问题。</p>
+<p>设计 §3.3 的服务测量使用单张 L40S；Moondream 运行在 Laplace/Bernard 的 Photon Kestrel，Qwen 使用 vLLM。9B 的 batch 8 为 16.69 images/s、handler p99 504 ms；batch 16 为 15.45 images/s、p99 1,147 ms。增加 batch 后吞吐反而下降约 7.4%，尾时延上升约 2.28 倍。</p>
+<p>这些是已完成 handler 的测量。生产测试试图维持 15 QPS，但实际流量在 11–19 QPS 波动；不能据此认定固定到达率下的稳态容量。端到端时延还包括排队、图片加载与预处理、视觉编码、prefill、解码和后处理，超时与拒载也要统计。</p>
+<p>2B 权重约 3.6 GB，却分配约 18 GB 显存，主要还包含 Photon 默认 KV cache 等分配。Kestrel 根据 GPU 总显存选择缓存页数：≤24 GB 使用 16,384 页，更大 GPU 使用 65,536 页，且可配置。Qwen 的 vLLM 默认按约 90% GPU 显存分配；文档没有测出各模型的最小显存。看 allocated memory 时，应拆开权重、激活、KV cache 与运行时保留。</p>
+<h2>五、后训练怎么选，LoRA 实际改变什么</h2>
+<p>SFT 决定学习目标，LoRA 决定参数更新方式，知识蒸馏决定监督来源，所以“教师产候选数据 + 人工复核 + LoRA SFT”可以是同一次训练。短标签过滤应先建立监督学习对照。只有奖励可靠、探索有额外价值、收益覆盖采样和训练成本时，再考虑 RL；没有固定必经的 SFT → DPO → RL 流程。</p>
+<table><thead><tr><th><p>错例</p></th><th><p>优先处理</p></th><th><p>验证</p></th></tr></thead><tbody>
+<tr><td><p>教师依赖文本，学生只看图；标签分歧大</p></td><td><p>修输入和视觉标注规则，复核边界</p></td><td><p>标注一致性、视觉可判定子集</p></td></tr>
+<tr><td><p>关键帧没抽到，小目标在预处理后消失</p></td><td><p>改抽帧、分辨率、裁剪或视觉 token 预算</p></td><td><p>帧覆盖、目标大小、清晰度分桶</p></td></tr>
+<tr><td><p>证据可见，正常反例与风险边界判不稳</p></td><td><p>短标签 SFT，比较 LoRA 的任务适配</p></td><td><p>逐类 P/R、正常反例和新时间窗回归</p></td></tr>
+<tr><td><p>判断准确，但输出长或格式解析不稳</p></td><td><p>短输出、输出约束、候选打分</p></td><td><p>同质量下的时延、解析失败与成本</p></td></tr>
+</tbody></table>
+<p>生成式 SFT 通常最小化目标输出 token 的负对数概率。实现时需明确哪些位置参与损失，排除不应监督的输入提示、padding 和图像占位内容；图像处理器、对话模板、特殊 token 与线上推理保持一致。</p>
+<pre lang="text"><code>W_new = W_base + (alpha / r) × B × A</code></pre>
+<p>LoRA 把线性层更新写成低秩矩阵乘积，r 是 rank，A、B 为可训练参数。冻结基座能减少可训练参数与优化器状态，但前向仍经过基座，激活显存仍然存在。目标模块必须按实际 Moondream 版本确认，不能照搬其他模型的模块名；还要确认语言主干、跨模态连接器、视觉编码器分别是否支持训练。</p>
+<p>低成本首轮可以尝试冻结视觉编码器，只适配工具链支持的语言模块；若局部视觉证据识别不足，再比较输入改造或有限视觉适配。rank 更大不保证更好。质量没提升时，先排查标签、输入和错例，再决定扩大适配范围。</p>
+<p>数据上，独立人审集负责质量与阈值验收，漏检、困难负例和分歧样本负责定向训练，教师标签负责扩充候选监督。教师证据可留在审核记录中；学生是否生成理由另做对照。教师最好的提示不一定给学生带来最大的增益，应以学生独立测试结果选择。</p>
+<p>同视频多帧、近重复和同源内容应先归组再切分，保留后续时间窗口。训练可以提高困难样本比例；生产精度估计需要代表性抽样，分层抽样时保留抽样概率与权重。数据量不先承诺一个通用数值，先做关键类覆盖和学习曲线。</p>
+<p>部署前确认运行时加载 adapter 还是合并权重，以及 Jev 是否支持训练后的输出契约。短标签 SFT 不自动保证候选打分可用。合并、导出、精度转换后都要复验，保留未微调基线与可回滚产物。</p>
+<h2>六、量化压缩什么，为什么不一定提高 QPS</h2>
+<p>量化用更少比特表示数值。简化整数形式是 q=clip(round(x/scale)+zero_point)，反量化为 scale×(q−zero_point)。舍入和截断会产生误差；缩放粒度、异常值处理、校准方法与推理内核会影响效果。</p>
+<table><thead><tr><th><p>方法或记号</p></th><th><p>含义与实际检查</p></th></tr></thead><tbody>
+<tr><td><p>PTQ</p></td><td><p>训练结束后量化；检查校准覆盖、质量误差和部署内核。</p></td></tr>
+<tr><td><p>QAT</p></td><td><p>训练中考虑量化误差；训练模拟应与最终推理格式一致。</p></td></tr>
+<tr><td><p>QLoRA</p></td><td><p>在量化基座上训练低秩增量，主要节省训练资源；同格式推理是否加速仍取决于导出与内核。</p></td></tr>
+<tr><td><p>W4A16、W8A8、FP8</p></td><td><p>分别描述权重/激活位宽或浮点格式。FP8 不等于 INT8；权重、激活与 KV cache 精度是独立选择。</p></td></tr>
+</tbody></table>
+<p>已核对的官方 Moondream 3.1 模型卡描述混合精度，公开权重包含 F32、BF16、F8_E4M3 张量。这不能替代内部 checkpoint 的实际检查。先确认当前精度、可用训练主权重与支持路径，再讨论要降到哪种精度；把已量化权重升精度存储不会恢复丢失的信息。</p>
+<p>对于需要校准的 PTQ，校准数据应使用真实预处理和提示，覆盖正常流量、关键风险类、困难负例、清晰度和输入长度，并与最终测试集分离。若上线用 Jev，就按实际候选打分路径校准、验证。视觉模块、连接器、路由等是否保留高精度，取决于工具支持与误差分析。</p>
+<p>权重访存是瓶颈且低比特内核高效时，量化可能改善吞吐；解码是瓶颈时，取消生成可能更直接。图片加载、视觉编码或排队占主导时，只压缩语言权重收益有限。反量化和格式转换还可能抵消收益，所以不能从 4 bit 推导固定的 QPS 倍数或总显存降幅。</p>
+<p>官方 Lens 提供微调入口，Photon 文档介绍批处理与缓存能力，vLLM 的 Moondream3 模型实现支持部分生成接口。公开入口的存在不足以证明内部版本同时支持 LoRA、目标量化格式与 Jev；最终必须固定代码版本、模块、导出格式和服务契约。</p>
+<h2>七、怎样证明最终系统更好、更便宜</h2>
+<whiteboard type="svg" path="@./experiments.svg"/>
+<p>先固定权重与精度比较生成和 Jev，再固定输出路径与运行时比较精度；微调使用相同 held-out 集与未微调基线。当前“量化 vLLM 对比原版 Photon”同时改变精度与运行时，应补同运行时对照，或明确只能报告组合收益。</p>
+<p>帧级指标回答模型有没有识别画面；内容级指标回答多帧聚合后是否送对内容；链路级指标回答最终风险发现和总成本是否改善。若“任意一帧命中”就送审，抽帧数增加会同时影响召回与误送，应按帧数分桶。置信区间按内容或视频归组计算，同视频帧不能当成独立样本。</p>
+<p>阈值在验证集上选择，独立测试集报告结果。比较成本时先固定内容级召回要求，再统计前置过滤 + Moondream + 下游审核的总成本。减少送审可能来自漏检增加；处罚率受下游模型与政策影响，应作为运营观测，与人审真值分开。</p>
+<p>固定硬件、输入分布、请求到达率、batch 和输出长度，报告端到端 p50/p95/p99、超时、拒载、排队和 GPU 资源。只统计成功完成的请求会漏掉拥堵代价。最终微调、量化、Jev 与前置过滤组合还要重新校准，单项收益不能直接相加。</p>
+<p>数值回归重点看：同配置重复推理；单样本与 batch 的分数和标签；padding 与批内其他样本的影响；阈值附近翻转；标签或处置字段泄漏；关键类、困难负例、低分入口和新时间窗口退化。需要定位表征问题且能可靠取得特征时，可以用冻结编码器加小型探针做诊断。</p>
+<p>首轮实验宜选一个证据充分的问题：边界错例多且输入完整时做短标签 LoRA；解码占主导且质量能维持时推进 Jev；权重访存或容量受限且内核支持时做量化。上线前写清接受与停止门槛，达不到时保留基线。</p>
+<h2>来源</h2>
+<p><a href="https://bytedance.larkoffice.com/wiki/BXr7wZzQ4i7B7vkHNJxctF4wn4d">Moondream VLM Design</a>：§2 架构、§3 数据与基线、§4.2 召回和流量、§4.3 精度、§4.4 容量快照、§4.5 Jev、Implementation Plan 与数据用途作者回复。项目结果为该文档记录，未在本手册中独立复现。核对日期：2026-12-01。</p>
+<p>技术内容整合《Moondream_1on1打印手册_2026-11-18》及《Moondream_后训练与量化_1on1学习资料_2026-11-18》。</p>
+<p>官方入口：<a href="https://moondream.ai/models/moondream_3-1_9B_A2B">模型卡</a>；<a href="https://huggingface.co/moondream/moondream3.1-9B-A2B">权重仓库</a>；<a href="https://docs.moondream.ai/running-locally">Photon 本地运行</a>；<a href="https://moondream.ai/lens">Lens</a>；<a href="https://docs.vllm.ai/en/stable/api/vllm/model_executor/models/moondream3/">vLLM Moondream3 实现</a>。具体训练部署能力以固定版本实测为准。</p>

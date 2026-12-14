@@ -28,6 +28,14 @@
 
 ## 领域知识 — 概念（Concepts）
 
+- [Omni多模态理解与生成训练](concepts/multimodal/Omni多模态理解与生成训练.md) — 解释连续视觉/音频表示、回答损失反传、分阶段联合训练、音视频时间对齐与独立语音输出链路
+- [SigLIP2视觉语言表征训练](concepts/multimodal/SigLIP2视觉语言表征训练.md) — 拆解 sigmoid 图文匹配、LocCa、EMA 自蒸馏及掩码特征预测，区分标准、NaFlex 和小模型 ACID 精修
+- [从生成模型到决策模型的训练路线](concepts/reasoning-training/从生成模型到决策模型的训练路线.md) — 区分有界判断与多步策略，整理动作契约、可执行轨迹、SFT、偏好/RL、信用分配与真实任务验收
+- [Leiden社群发现与模块度分辨率限制](concepts/graph/Leiden社群发现与模块度分辨率限制.md) — 区分连通保证与小社群合并，推导模块度/CPM 条件，纠正 2007 PNAS 与 2008 Louvain 的年代，连接团伙尺度验收
+- [基于行为表征的团伙候选发现与证据验证](concepts/applications/基于行为表征的团伙候选发现与证据验证.md) — 细化 e-means 路由、PLSCAN 多尺度及组合方案，保护小团、跨桶与残余召回，用关系和时间证据验证
+- [聚类算法的近期进展与突破判断](concepts/applications/聚类算法的近期进展与突破判断.md) — 核查最近一年密度、质心与多分辨率聚类进展，区分规模加速、自动选参与通用突破，连接行为表征验收
+- [工业图学习的子图序列化与训练推理管线](concepts/graph/工业图学习的子图序列化与训练推理管线.md) — 区分采样、序列化、压缩与文本编码，细化 Google 的 schema/服务导出与蚂蚁的解码组批，整理 Hive 到 GAT 的输入契约和推理路线
+- [小模型视觉召回后训练与部署联调](concepts/multimodal/小模型视觉召回后训练与部署联调.md) — 统一教师与学生输入契约，分开验收微调、量化和取消生成，检查运行时混杂与实验口径，并按内容级召回评估完整链路成本
 - [Qwen3-VL风控继续预训练数据与操作指南](concepts/applications/Qwen3-VL风控继续预训练数据与操作指南.md) — 从文档选材、五字段缺失与范围审计、同源划分到纯文本LoRA继续预训练，附样例包、获授权公开的首批语料与验证覆盖边界
 - [Qwen3-VL风控知识继续预训练与任务适配](concepts/applications/Qwen3-VL风控知识继续预训练与任务适配.md) — 区分领域知识、证据判案与动态规则，说明语言主干适配、能力保留和CPT/SFT对照评估
 - [大模型预训练从零开始](concepts/reasoning-training/大模型预训练从零开始.md) — 串起分词、随机初始化、下一词元预测、数据工程、算力规划与评估，附单GPU教学路径与实现检查
@@ -45,6 +53,7 @@
 - [concepts/压缩表征的事实保真与关系可读性.md](concepts/applications/压缩表征的事实保真与关系可读性.md) — 区分掩码推断、完整输入事实保真与关系读取，并用双层探针定位骨干和压缩接口的信息损失
 - [concepts/TabLLM.md](concepts/applications/TabLLM.md) — TabLLM 方法要点、适用场景与风险
 - [concepts/Agent框架选型与工程维度.md](concepts/agent/Agent%E6%A1%86%E6%9E%B6%E9%80%89%E5%9E%8B%E4%B8%8E%E5%B7%A5%E7%A8%8B%E7%BB%B4%E5%BA%A6.md) — Agent 框架选型中的分层能力与工程治理维度
+- [多Agent协作的真实需求与交付成本](concepts/agent/多Agent协作的真实需求与交付成本.md) — 回答协作是否为伪需求，明确五类用户痛点、共同设计和反馈频次的证据边界
 - [concepts/多Agent系统研究趋势与工程映射.md](concepts/agent/%E5%A4%9AAgent%E7%B3%BB%E7%BB%9F%E7%A0%94%E7%A9%B6%E8%B6%8B%E5%8A%BF%E4%B8%8E%E5%B7%A5%E7%A8%8B%E6%98%A0%E5%B0%84.md) — 连接多Agent论文趋势与工程落地能力的映射框架
 - [concepts/Agent任务分流：工作流与智能体边界.md](concepts/agent/Agent%E4%BB%BB%E5%8A%A1%E5%88%86%E6%B5%81%EF%BC%9A%E5%B7%A5%E4%BD%9C%E6%B5%81%E4%B8%8E%E6%99%BA%E8%83%BD%E4%BD%93%E8%BE%B9%E7%95%8C.md) — 用复杂度/价值/可执行性/错误成本四问划分 workflow 与 agent 的适用边界
 - [concepts/Stable-Diffusion微调技术矩阵.md](concepts/multimodal/Stable-Diffusion%E5%BE%AE%E8%B0%83%E6%8A%80%E6%9C%AF%E7%9F%A9%E9%98%B5.md) — SD 微调方法全景对比（LoRA/DreamBooth/ControlNet/IP-Adapter 等）与选型决策
@@ -87,6 +96,13 @@
 
 ## 领域知识 — 来源（Sources，对应 `raw/`）
 
+- [来源-Leiden与模块度分辨率限制核查](sources/graph/来源-Leiden与模块度分辨率限制核查.md) — 核读 PNAS、Leiden、CPM 原论文与官方接口，区分分辨率、目标与优化保证；附[完整报告](../Leiden与Louvain的大社群倾向及分辨率限制核查-2026-12-13.md)
+- [来源-e-means与PLSCAN团伙发现适配核查](sources/applications/来源-e-means与PLSCAN团伙发现适配核查.md) — 固定源码修订核查球面指派、多尺度与预测边界，结合 CopyCatch、SynchroTrap、FRAUDAR；附[适配报告](../e-means与PLSCAN团伙发现适配方案-2026-12-13.md)
+- [来源-聚类算法近一年公开研究核查-2026](sources/applications/来源-聚类算法近一年公开研究核查-2026.md) — 核读 PLSCAN、LDBS-KDE、Lumbermark、e-means 等公开研究，保留日期、指标及复现边界；附[完整报告](../聚类算法近一年进展与突破核查-2026-12-13.md)，来源为外部公开资料
+- [工业图学习数据管线公开实现核查](sources/graph/工业图学习数据管线公开实现核查.md) — 核查 Google TF-GNN、Meta RankGraph-2/HIR、Snap GiGL 与蚂蚁 AGL，附公开来源和[完整调研报告](../GAT工业训练与推理数据管线调研-2026-12-07.md)；本条来源为外部公开资料
+- [论文主图设计视频与技能提炼](sources/agent/论文主图设计视频与技能提炼.md) — 核读参考图筛选、方法输入与编辑导出流程，形成可独立使用的论文主图技能，并区分视频演示与新增核对规则
+- [圆桌研讨技能与外部评价核查](sources/agent/圆桌研讨技能与外部评价核查.md) — 区分第三方圆桌仓库、李继刚原始框架与官方技能版本，核实流程、外部反馈和模拟专家的证据边界
+- [Orca与开源多Agent协作框架核查](sources/agent/Orca与开源多Agent协作框架核查.md) — 比较工作台与编排 SDK，保留许可和维护状态核查，列出 15 条公开反馈及证据边界
 - [来源-预训练入门-GPT3与Chinchilla](sources/reasoning-training/来源-预训练入门-GPT3与Chinchilla.md) — 核读官方摘要，连接自回归规模化与固定计算预算下的模型、数据平衡，标明阅读边界
 - [来源-中国的单位组织-修订版与公开原始研究](sources/social/来源-中国的单位组织-修订版与公开原始研究.md) — 核实版本、七章目录、完整阅读渠道与十一项公开来源的实际读取范围
 - [sources/_index.md](sources/_index.md) — 来源总表
@@ -170,6 +186,7 @@
 - [sources/来源-AgentFM-数据库故障管理Agent-2025.md](sources/agent/%E6%9D%A5%E6%BA%90-AgentFM-%E6%95%B0%E6%8D%AE%E5%BA%93%E6%95%85%E9%9A%9C%E7%AE%A1%E7%90%86Agent-2025.md) — 分布式数据库角色感知故障管理，meta-agent 编排 system/data/task 三类 agent，IoTDB preliminary 验证
 - [sources/来源-IoT异常检测LLM-Agent-2025.md](sources/applications/%E6%9D%A5%E6%BA%90-IoT%E5%BC%82%E5%B8%B8%E6%A3%80%E6%B5%8BLLM-Agent-2025.md) — 关键 IoT 基础设施 LLM+XAI 混合异常检测，语义记忆缓冲 + SHAP/LIME 可解释，仿真 95.4% vs 82.1%
 - [sources/来源-WeMM多模态嵌入技术报告-2026.md](sources/multimodal/%E6%9D%A5%E6%BA%90-WeMM%E5%A4%9A%E6%A8%A1%E6%80%81%E5%B5%8C%E5%85%A5%E6%8A%80%E6%9C%AF%E6%8A%A5%E5%91%8A-2026.md) — WeChat 通用多模态嵌入模型族（2B/4B/9B）两阶段训练，登顶 MMEB-v2
+- [来源-Omni与SigLIP2训练机制核查](sources/multimodal/来源-Omni与SigLIP2训练机制核查.md) — 核读 Qwen Omni/VL、SigLIP 2、LLaVA 原始报告及官方 checkpoint 文档，保留版本和变体边界
 - [sources/来源-RQ-VAE-残差量化自回归图像生成-2022.md](sources/multimodal/%E6%9D%A5%E6%BA%90-RQ-VAE-%E6%AE%8B%E5%B7%AE%E9%87%8F%E5%8C%96%E8%87%AA%E5%9B%9E%E5%BD%92%E5%9B%BE%E5%83%8F%E7%94%9F%E6%88%90-2022.md) — RQ 把连续表征折叠成短离散码栈的自回归源头，作为物品/用户 Semantic ID 序列化的方法学来源
 - [sources/来源-Transformer-Attention-Is-All-You-Need-2017.md](sources/multimodal/%E6%9D%A5%E6%BA%90-Transformer-Attention-Is-All-You-Need-2017.md) — Transformer 架构（2017），效率演进起点
 - [sources/来源-Sparse-Gated-MoE-2017.md](sources/multimodal/%E6%9D%A5%E6%BA%90-Sparse-Gated-MoE-2017.md) — 稀疏门控 MoE（2017）：参数×E、算力×k，MoBA 的思想源头
@@ -185,6 +202,7 @@
 - [sources/来源-开源多模态模型ViT视觉头与风控落地选型报告-2026.md](sources/multimodal/%E6%9D%A5%E6%BA%90-%E5%BC%80%E6%BA%90%E5%A4%9A%E6%A8%A1%E6%80%81%E6%A8%A1%E5%9E%8BViT%E8%A7%86%E8%A7%89%E5%A4%B4%E4%B8%8E%E9%A3%8E%E6%8E%A7%E8%90%BD%E5%9C%B0%E9%80%89%E5%9E%8B%E6%8A%A5%E5%91%8A-2026.md) — 开放 VLM 视觉路线、评测陷阱与风控部署边界：哪些场景适合试点，哪些不宜让 VLM 主裁决
 - [sources/来源-LoRA低秩适配原理-2026.md](sources/reasoning-training/%E6%9D%A5%E6%BA%90-LoRA%E4%BD%8E%E7%A7%A9%E9%80%82%E9%85%8D%E5%8E%9F%E7%90%86-2026.md) — LoRA 最小原理骨架：冻结主干，只训练低秩增量 `A/B`，合并部署时几乎不增加推理时延
 - [sources/来源-GRPO分组相对策略优化原理-2026.md](sources/reasoning-training/%E6%9D%A5%E6%BA%90-GRPO%E5%88%86%E7%BB%84%E7%9B%B8%E5%AF%B9%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86-2026.md) — 去掉 value head、用组内相对奖励替代优势估计的推理/对齐训练方法说明
+- [来源-生成模型到决策模型训练方法核查](sources/reasoning-training/来源-生成模型到决策模型训练方法核查.md) — 核查 Toolformer、DPO、DeepSeekMath 与 Agent Lightning，区分论文事实、训练建议和 Jev 未公开配方
 - [sources/来源-递归自我改进与Harness自演化-2026.md](sources/agent/%E6%9D%A5%E6%BA%90-%E9%80%92%E5%BD%92%E8%87%AA%E6%88%91%E6%94%B9%E8%BF%9B%E4%B8%8EHarness%E8%87%AA%E6%BC%94%E5%8C%96-2026.md) — RSI、Harness 工程及 ASPIRE/HarnessDev/S3Gym 的批次综合，聚焦可迁移改进的证据边界
 - [sources/来源-Dream-RSI-演化世界递归自我改进-2026.md](sources/agent/%E6%9D%A5%E6%BA%90-Dream-RSI-%E6%BC%94%E5%8C%96%E4%B8%96%E7%95%8C%E9%80%92%E5%BD%92%E8%87%AA%E6%88%91%E6%94%B9%E8%BF%9B-2026.md) — 把 discovery history 做成可回放世界，用离线"做梦"廉价评估/优化探索策略，闭合元层 RSI 循环
 - [sources/来源-RSI综述-Preprints-2026.md](sources/agent/%E6%9D%A5%E6%BA%90-RSI%E7%BB%BC%E8%BF%B0-Preprints-2026.md) — RSI 独立综述（Preprints.org，未评审）：机制级统一框架、自动化设计 vs 修复优化、任务增益/保留/改进器增益三类主张的证据协议
@@ -210,6 +228,7 @@
 
 ## 领域知识 — 对比（Comparisons）
 
+- [近期聚类算法的选型与证据对照-2026](comparisons/applications/近期聚类算法的选型与证据对照-2026.md) — 按大规模向量、未知簇数、指定簇数与流式场景选型，明确噪声覆盖、全流程成本和时间外评估合同
 - [单位制机制在当代组织中的适用边界](comparisons/social/单位制机制在当代组织中的适用边界.md) — 比较历史单位制与当代组织的成立条件，保留类型、代际与制度变化的限制
 - [comparisons/多模态行为序列与表格编码器对比-2026.md](comparisons/applications/%E5%A4%9A%E6%A8%A1%E6%80%81%E8%A1%8C%E4%B8%BA%E5%BA%8F%E5%88%97%E4%B8%8E%E8%A1%A8%E6%A0%BC%E7%BC%96%E7%A0%81%E5%99%A8%E5%AF%B9%E6%AF%94-2026.md) — 区分同时处理行为与统计特征、表格+图文、行为+物品内容三类公开模型及其编码器
 - [comparisons/证据约束分类的正反证据与适用边界-2026.md](comparisons/multimodal/%E8%AF%81%E6%8D%AE%E7%BA%A6%E6%9D%9F%E5%88%86%E7%B1%BB%E7%9A%84%E6%AD%A3%E5%8F%8D%E8%AF%81%E6%8D%AE%E4%B8%8E%E9%80%82%E7%94%A8%E8%BE%B9%E7%95%8C-2026.md) — 区分证据监督的性能、审计、忠实性与成本收益，给出反事实门禁和 EviState 条件支持
@@ -245,6 +264,11 @@
 - [maps/多Agent研究与工程落地地图.md](maps/%E5%A4%9AAgent%E7%A0%94%E7%A9%B6%E4%B8%8E%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%E5%9C%B0%E5%9B%BE.md) — 连接多Agent论文趋势与框架工程实践的主题地图
 - [maps/研究主题导航.md](maps/%E7%A0%94%E7%A9%B6%E4%B8%BB%E9%A2%98%E5%AF%BC%E8%88%AA.md) — 主题关系总览，已补入 Agent 记忆 / 时序 Agent / 多模态嵌入 / 视频审核与电商风控 GUI Agent 批次 / 知识图谱驱动 deep research，以及 PEFT-对齐训练分层节点
 - [maps/AI-Safety长期研究与项目路线图.md](maps/AI-Safety%E9%95%BF%E6%9C%9F%E7%A0%94%E7%A9%B6%E4%B8%8E%E9%A1%B9%E7%9B%AE%E8%B7%AF%E7%BA%BF%E5%9B%BE.md) — 以可审计 Agentic AI Safety 为主轴，规划行动、感知和长期状态安全的一年、三年与五年目标
+
+## 后训练与持续对抗学习报告
+
+- [后训练选型与持续对抗：业务与技术经验总结](../post-training-adversarial-learning/2026-11-15_后训练选型与持续对抗_业务技术经验总结.md) — 六个平台的公开实践、技术选型与持续对抗闭环，保留来源核验限制。
+- [离线交互学习报告](../post-training-adversarial-learning/post-training-adversarial-learning.html) — 完整研究、场景自测与个人证据卡；字体和脚本随目录保存。
 
 ## 运维
 

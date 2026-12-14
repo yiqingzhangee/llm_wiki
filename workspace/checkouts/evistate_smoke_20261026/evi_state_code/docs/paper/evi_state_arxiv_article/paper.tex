@@ -1,0 +1,543 @@
+\documentclass{article}
+
+\usepackage{arxiv}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+
+\title{EviState: Evidence-Grounded Dynamic User State Learning for Traceable Risk Detection}
+\author{Anonymous Authors}
+\date{September 2026}
+
+\renewcommand{\headeright}{Technical Report}
+\renewcommand{\undertitle}{Technical Report}
+\renewcommand{\shorttitle}{EviState}
+
+\hypersetup{
+  pdftitle={EviState: Evidence-Grounded Dynamic User State Learning for Traceable Risk Detection},
+  pdfauthor={Anonymous Authors},
+  pdfkeywords={user risk detection, dynamic user state, multimodal learning, evidence attribution, selective prediction},
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\modelP}{\textsc{P}}
+\newcommand{\modelC}{\textsc{C2}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Risk detection must do more than assign a score. At a fixed observation time, the system may use only evidence that was already available, must apply a known policy version, and must leave a trail that a reviewer can inspect. Existing work covers discrete user representations, multimodal fusion, temporal graphs, and explanation, but rarely enforces observation time, evidence identity, policy versioning, replay, and abstention in one protocol. We introduce EviState, a daily user-state model with recursive memory for new events and overwrite-on-observation components for rolling statistics and relationship snapshots. Five fixed semantic slots hold behavior, statistics, content, image, and relationship information. A policy-conditioned detector returns a risk score, evidence references, and an abstention score; DecisionTrace records state changes and their source \code{evidence\_id}s. Training uses 30-day sequences with a 7-day burn-in and 23 supervised days. Every batch recomputes the trajectory with current parameters and never reads online hidden-state caches. The design is deliberately falsifiable: its main claim fails if a matched snapshot baseline reaches the same result, or if state changes cannot be traced to the evidence that caused them.
+\end{abstract}
+
+\keywords{user risk detection \and dynamic user state \and multimodal learning \and incremental updates \and evidence attribution \and policy conditioning \and selective prediction}
+
+\section{Introduction}
+
+Risk detection is often framed as ordinary classification: a model reads a profile and recent history, returns a probability, and is judged by AUC or F1. Production systems must also handle time, relationships, and changing policy. A decision belongs to a specific observation time, while the time an event occurred may differ from the time it became available. A user's neighborhood can carry useful signal, but it can also cause a model to copy a neighbor's risk onto the user. Policy revisions may change the decision even when the underlying facts do not.
+
+Explanation cannot be added after prediction as a cosmetic step. A post-hoc explainer may retrieve events that look plausible without reflecting the path that produced the score. An operational system needs stricter tests: every factual claim in the decision must resolve to source evidence; removing supporting evidence should produce a measurable change; removing irrelevant records should leave the state nearly unchanged; and the system should abstain when evidence is insufficient.
+
+EviState models a user as continuous memory updated once per day. Behavioral events, text, and images enter the recursive component. Statistics and relationship snapshots enter an observation component that is recomputed daily. Fixed slots represent behavior, statistics, content, images, and relationships. An evidence ledger retains the original requests, events, text spans, image regions, timestamps, and source versions. Deletion and keep-only tests measure model dependence on those inputs; they do not establish causality in the world.
+
+The report makes four testable commitments. It separates \code{event\_delta}, \code{observation}, and \code{correction} evidence; stores state in fixed slots with daily recurrence; recomputes 30-day training trajectories while isolating online caches; and links each DecisionTrace back to original evidence. Policy enters the detector rather than the state updater. This separation constrains the computation graph, but it does not prove that the learned state is statistically independent of policy.
+
+\section{Problem formulation}
+
+For user $u$, calendar day $d$, and policy version $p$, let $\Delta\mathcal E^{\mathrm{event}}_{u,d}$ denote newly available event evidence and let $\mathcal E^{\mathrm{obs}}_{u,d}$ denote the day's statistical and relationship observations. Every input satisfies
+\begin{equation}
+  \mathrm{available\_time} \leq \mathrm{cutoff}(d).
+\end{equation}
+The state contains recursive memory and a daily observation component:
+\begin{align}
+H^{\mathrm{mem}}_{u,d} &= U\!\left(H^{\mathrm{mem}}_{u,d-1},\mathrm{Enc}(\Delta\mathcal E^{\mathrm{event}}_{u,d})\right),\\
+H^{\mathrm{obs}}_{u,d} &= \mathrm{Enc}(\mathcal E^{\mathrm{obs}}_{u,d}),\\
+H_{u,d} &= \mathrm{Fuse}(H^{\mathrm{mem}}_{u,d},H^{\mathrm{obs}}_{u,d},q_{u,d}).
+\end{align}
+Here $q_{u,d}$ records missing modalities, observation staleness, and source quality. Events and request-bound text or images update recursive memory. Rolling statistics and relationship snapshots are re-encoded and overwritten each day, which prevents the same underlying events from accumulating repeatedly through 1-, 7-, and 30-day windows. Late arrivals, withdrawals, and revisions are stored as corrections and replayed from the latest trusted snapshot.
+
+The detector reads the current state, its change, recent evidence, and a policy representation:
+\begin{equation}
+  \hat y_{u,d,p}=\mathrm{Detector}(H_{u,d},\Delta H_{u,d},\mathcal R_{u,d},P_p).
+\end{equation}
+Each daily update produces a DecisionTrace. Online snapshots are bound to a \code{model\_version}; a new model version must replay the ledger instead of inheriting hidden states produced by its predecessor.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=5mm and 5mm,
+  box/.style={draw, rounded corners, align=center, minimum height=10mm, text width=24mm, font=\small},
+  wide/.style={box, text width=31mm},
+  arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[wide, fill=green!10] (ledger) {EvidenceLedger\\events, text, images\\daily observations};
+\node[wide, fill=gray!10, right=of ledger] (enc) {Modality encoders\\time and source metadata};
+\node[wide, fill=blue!8, right=of enc] (slots) {Fixed semantic slots\\behavior, statistics,\\content, image, relation};
+\node[box, fill=blue!12, right=of slots] (update) {Daily\\StateUpdater};
+\node[box, fill=yellow!14, right=of update] (det) {Policy-conditioned\\Detector};
+\node[box, fill=purple!12, right=of det] (trace) {DecisionTrace\\score, deltas,\\evidence IDs};
+\draw[arrow] (ledger)--(enc);
+\draw[arrow] (enc)--(slots);
+\draw[arrow] (slots)--(update);
+\draw[arrow] (update)--(det);
+\draw[arrow] (det)--(trace);
+\node[draw, rounded corners, below=10mm of slots, text width=57mm, align=center, font=\small, fill=gray!5] (train) {Training: unfold all 30 days with current parameters\\Days 1--7 burn in; days 8--30 supervised};
+\node[draw, rounded corners, below=10mm of det, text width=57mm, align=center, font=\small, fill=gray!5] (serve) {Serving: versioned snapshots and deterministic replay\\Corrections trigger ledger replay};
+\draw[arrow] (slots.south) -- (train.north);
+\draw[arrow] (det.south) -- (serve.north);
+\end{tikzpicture}
+}
+\caption{Daily evidence organization, state updates, and risk detection. Training recomputes trajectories; serving may reuse compatible versioned snapshots.}
+\label{fig:pipeline}
+\end{figure}
+
+The first experiment checks five conditions: future information never enters the current state; replay is deterministic for a fixed version and evidence prefix; rolling observations do not enter recursive memory; training never reads online state caches; and \modelC{} and \modelP{} use the same data, encoders, and detector apart from the state update rule.
+
+\section{Related work and design boundary}
+
+\subsection{Discrete user representations}
+
+FOUNDv2 compresses behavior sequences, search text, and tabular attributes into source-level vectors before multi-level residual quantization \cite{foundv2}. Early codebooks are shared across sources, later codebooks retain source-specific information, and future behavior supervises the discrete representation. EviState adopts the future-prediction objective and a common representation interface, but version~1 does not train codebooks. Risk review still needs to resolve a decision to an event, text span, image region, or relationship path, so continuous state and the evidence ledger carry that responsibility.
+
+TokenMinds generates discrete user tokens from history available at a cutoff and predicts targets in the next 24 hours \cite{tokenminds}. Its deletion study also tests whether low-impact perturbations leave the representation stable. We keep the cutoff, future target, and stability test, but apply them to continuous states and state deltas. Low-impact evidence should cause little drift; evidence at a risk transition should produce a measurable change.
+
+TokenRec learns discrete identifiers for generative recommendation with masked collaborative vectors, parallel codebooks, and reconstruction \cite{tokenrec}. BEAT separates graph-propagated representations into coarse interest and fine intent tokens \cite{beat}. These methods motivate capacity diagnostics and multiple representation units. EviState uses fixed semantic continuous slots instead of named codewords, and no slot is assigned a risk meaning in advance.
+
+\subsection{Multimodal risk detection}
+
+MSM-BD encodes profile images, recent text, and account statistics, then fuses them with residual cross-modal attention \cite{msmbd}. BotSAI combines metadata, text, and heterogeneous social graphs while separating invariant and modality-specific spaces \cite{botsai}. Multimodal fusion is therefore prior art, not a novelty claim of this report.
+
+EviState retains separate encoders for each modality, explicit missingness masks, and a fixed slot budget. Every slot carries evidence IDs, time ranges, and source versions. Fusion may learn cross-modal interactions, but it may not erase evidence boundaries. This choice sacrifices some compression in exchange for an auditable record.
+
+\subsection{Relationships and temporal graphs}
+
+H2GCN separates ego and neighbor representations on heterophilous graphs \cite{h2gcn}. HGT uses type-specific attention for nodes, edges, and relative time \cite{hgt}; Todyformer applies temporal tokenization to dynamic graphs \cite{todyformer}; and Graph Quantized Tokenization serializes a target node with PPR neighbors \cite{gqt}. Together they address ego-neighbor mixing, heterogeneous relations, temporal scaling, and graph tokenization.
+
+Version~1 does not maintain a recursive graph state. The day's visible relationship snapshot is written to the RELATION observation slot, while user events update BEHAVIOR, CONTENT, and IMAGE memory. This preserves the ego-neighbor split without making a graph branch a prerequisite for the first training run. The relationship encoder fails acceptance if matched-neighborhood replacement leaves RELATION unchanged or causes uncontrolled drift in unrelated slots.
+
+\subsection{Faithful explanations and input interventions}
+
+ERASER evaluates rationales with comprehensiveness and sufficiency \cite{eraser}. GraphMask removes graph messages with differentiable masks \cite{graphmask}; CF-GNNExplainer seeks a minimal graph change that flips a prediction \cite{cfgnn}; and CoGE constrains counterfactuals to the data distribution \cite{coge}. These methods set three boundaries for our evaluation. Attribution must survive deletion and keep-only tests, relationship replacements must match degree, edge type, and time distributions, and results describe model faithfulness rather than real-world causality.
+
+T-GNNExplainer searches historical event subsets for temporal graph predictions \cite{tgnnexplainer}, while TempME uses temporal motifs and an information bottleneck \cite{tempme}. EviState uses one \code{evidence\_id} across ingestion, state updates, and output. Deletion, keep-only, and replay tests then check whether DecisionTrace reflects the model's actual dependence on that evidence.
+
+\subsection{Gap and contribution}
+
+Prior work already covers discrete user representation, multimodal fusion, graph tokens, temporal event explanation, and counterfactual deletion. The missing object is a daily risk state that jointly enforces availability time, event-versus-observation semantics, atomic evidence references, policy versions, and replay after model or evidence changes.
+
+The contribution is a set of verifiable constraints. Three evidence semantics determine what may enter memory. Five fixed slots separate information sources. Training recomputes 30-day states with current parameters, while online snapshots serve inference and audit. Policy bypasses the state updater, and DecisionTrace links each daily decision to event and content evidence. The claim fails if a matched snapshot model performs equally well or if state changes cannot be traced to triggering evidence.
+
+\begin{table}[t]
+\caption{Prior work and the additional constraints evaluated in EviState.}
+\label{tab:related}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{.20\textwidth}YYY@{}}
+\toprule
+Work & Prior capability & Use in EviState & Added constraint \\
+\midrule
+FOUNDv2, TokenMinds & Unified discrete representations and future supervision & Time-cutoff modeling and future prediction & Evidence-driven updates and replayable snapshots \\
+TokenRec, BEAT & Masked quantization and hierarchical tokens & Capacity diagnostics and multiple units & Fixed semantic continuous slots \\
+MSM-BD, BotSAI & Multimodal shared and specific features & Encoders, slots, missingness training & Time and evidence identity on every slot \\
+H2GCN, HGT, Todyformer, GQT & Heterophily, heterogeneous and temporal graphs & Ego-neighbor separation and time encoding & Daily overwrite of the RELATION slot \\
+ERASER, GraphMask, CF-GNNExplainer, CoGE & Rationale faithfulness and graph interventions & Delete, keep, and matched replacement tests & One evidence ledger for evaluation and tracing \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Method}
+
+\subsection{Evidence ledger and two daily inputs}
+
+The system updates once per user and calendar day. New data first enters EvidenceLedger, then splits into an event delta $\Delta E_{u,d}$ and a daily observation $O_{u,d}$. Requests, behavioral events, and their text or image attachments update cross-day memory. Rolling statistics, relationship snapshots, and profile fields are recomputed daily and overwrite their observation slots. Recursively storing a seven-day count would accumulate the same historical event multiple times; treating all events as same-day snapshots would lose their order across days.
+
+Each evidence record stores \code{evidence\_id}, \code{user\_id}, \code{event\_time}, \code{available\_time}, \code{source\_version}, \code{locator}, \code{quality\_flags}, and withdrawal status. Late arrivals, withdrawals, and corrections create a new ledger version and trigger replay from the latest valid snapshot.
+
+\subsection{Request, event, and content hierarchy}
+
+Behavioral data follows the hierarchy \code{request\_id} $\rightarrow$ \code{event\_id} $\rightarrow$ \code{text\_id}/\code{image\_id}. Event IDs support aggregation, deduplication, and replay but are not embedded as semantic features. The model receives stable event type, event name, object type, result, time interval, and context fields. Ordered requests within an event are encoded as a subsequence and pooled into one top-level event token. Retries and failure-to-success transitions remain visible without allowing high-frequency events to fill the user sequence.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+ node distance=7mm and 8mm,
+ box/.style={draw, rounded corners, align=center, minimum height=9mm, text width=29mm, font=\small},
+ arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box, fill=gray!10] (req) {Ordered requests\\time, result, context};
+\node[box, fill=blue!8, right=of req] (event) {Top-level event token\\type, interval, transitions};
+\node[box, fill=green!10, above right=4mm and 11mm of event] (text) {Bound text\\span and evidence ID};
+\node[box, fill=green!10, below right=4mm and 11mm of event] (image) {Bound image\\region and asset ID};
+\node[box, fill=yellow!12, right=36mm of event] (state) {Daily event delta\\for state update};
+\draw[arrow] (req)-- node[above,font=\scriptsize]{pool by event} (event);
+\draw[arrow] (event)--(text);
+\draw[arrow] (event)--(image);
+\draw[arrow] (text.east)--(state.north west);
+\draw[arrow] (image.east)--(state.south west);
+\node[draw, dashed, fit=(req)(event)(text)(image), inner sep=4mm, label={[font=\small]below:deterministic truncation and stratified sampling}] {};
+\end{tikzpicture}
+\caption{Hierarchical organization of requests, events, and bound content evidence.}
+\label{fig:event-hierarchy}
+\end{figure}
+
+An event retains at most 32 requests: the earliest 8, latest 16, and 8 stratified samples from the middle. Truncated requests still contribute to counts, duration, error rate, and result-transition statistics. A user-day retains at most 64 top-level events, and a 30-day window retains at most 512. Overflow uses deterministic recency, event-type, and time-of-day strata without risk labels. Cross-day event IDs are split into \code{event\_day\_id}s; requests that arrive after the day's cutoff form the next day's delta. If the upstream system has no event ID, requests with the same user, scene, and object are sessionized, with a five-minute gap as the initial boundary. E0 tests 1-, 5-, 10-, and 30-minute thresholds before fixing that value.
+
+\subsection{Text, images, and repeated evidence}
+
+Event requests provide most text and images. Profile biographies and avatars remain separate observations. Text uses a 30-day lookback, with at most 8 items per day, 64 per window, 256 language tokens per item, and 8192 tokens overall. Images use the same lookback, with at most 4 per day, 16 per window, and about 4096 visual tokens. Overflow keeps content attached to informative events, recent items, and rare types before deterministic stratified sampling.
+
+Repeated content should not consume the encoding budget repeatedly, although repetition frequency may be informative. Text uses normalized hashes and an initial embedding-cosine threshold of 0.95. Image grouping combines content hashes, pHash distance at most 6, and visual-embedding cosine similarity at least 0.97. Each group retains a representative, the newest item, and distinct variants, plus \code{repeat\_count}, \code{first\_time}, \code{last\_time}, and \code{context\_count}. Items with different OCR, QR codes, people, salient regions, request contexts, or processing results cannot merge. E0 calibrates every threshold on a human-reviewed sample.
+
+\subsection{Multimodal encoders}
+
+\begin{table}[t]
+\caption{Encoder candidates and their common output contract.}
+\label{tab:encoders}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{.13\textwidth}YYp{.29\textwidth}@{}}
+\toprule
+Modality & Internal candidate & Public candidate & Common output \\
+\midrule
+Statistics & TIBMLLM field encoder \cite{tibmllm} & FT-Transformer \cite{fttransformer} & Field tokens, pooled vector, mask, window, field locator \\
+Behavior & MIU/NTM state model \cite{risksequence} & Q-Anchor and MIMN/UIC \cite{qanchor,mimn} & Event tokens, request summary, interval, event reference \\
+Text & Qwen3-VL language branch \cite{qwen3vl,qwenrepo} & Same backbone & Tokens, pooled vector, span, language, evidence ID \\
+Image & Qwen3-VL visual branch \cite{qwen3vl,qwenrepo} & Same backbone & Visual tokens, patch/region, OCR alignment, asset ID \\
+Relations & Internal GraphSAGE \cite{graphsageinternal} & HGT \cite{hgt} & Daily relation tokens, edge type, time, path locator \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Text and images share one frozen Qwen3-VL checkpoint:
+\begin{align}
+H^{\mathrm{txt}}_{u,d} &= \mathrm{LM}_{\mathrm{Qwen3\mbox{-}VL}}(\mathrm{Tok}(X^{\mathrm{txt}}_{u,d})),\\
+H^{\mathrm{img}}_{u,d} &= \mathrm{Merge}(\mathrm{ViT}_{\mathrm{Qwen3\mbox{-}VL}}(X^{\mathrm{img}}_{u,d})).
+\end{align}
+The architecture and input contract follow the official report, repository, and fine-tuning code \cite{qwen3vl,qwenrepo,qwenfinetune}; internal MLLM documentation supplies only the SFT and LoRA engineering entry points \cite{mllmtrain}. Version~1 freezes both backbones and trains modality projectors, the StateUpdater, and the Detector. E1 determines whether to unfreeze the merger, vision tower, or language layers. Every encoder returns fixed-dimensional vectors, bounded token sequences, validity masks, evidence locators, and version identifiers.
+
+\subsection{Fixed semantic slots and daily updates}
+
+User state contains BEHAVIOR, STATISTICS, CONTENT, IMAGE, and RELATION slots plus a persistent identity slot. RELATION is the current daily observation rather than recursive graph memory. The event delta first produces candidate memory $\widetilde H_{u,d}$, which an update gate combines with the previous day:
+\begin{align}
+\widetilde H_{u,d} &= \mathrm{CrossAttn}(H^{\mathrm{mem}}_{u,d-1},\Delta E_{u,d}),\\
+g_{u,d} &= \sigma\!\left(W_g[H^{\mathrm{mem}}_{u,d-1};\widetilde H_{u,d};\phi(\Delta d)]\right),\\
+H^{\mathrm{mem}}_{u,d} &= (1-g_{u,d})\odot\mathrm{Decay}(H^{\mathrm{mem}}_{u,d-1},\Delta d)
+ + g_{u,d}\odot\widetilde H_{u,d},\\
+S_{u,d} &= \mathrm{Compose}(H^{\mathrm{mem}}_{u,d},\mathrm{Project}(O_{u,d})).
+\end{align}
+Only new events enter recursive memory. The final equation overwrites STATISTICS, RELATION, and profile observations with their daily values. If $\Delta E_{u,d}=\varnothing$, the update gate is fixed at zero and recursive memory follows deterministic decay. If the day also lacks new observations, the system reuses the most recent valid observation and records \code{stale\_days}, \code{last\_observation\_time}, and \code{missing\_reason}. The detector may still use historical state and existing evidence. An expired state or insufficient evidence produces abstention rather than an ordinary zero vector.
+
+After the daily cutoff, serving stores $C_{u,d}=\mathrm{Snapshot}(S_{u,d},M_{u,d},V_{\mathrm{model}})$. Inference may inherit a compatible snapshot. Parameter training always unfolds from the sequence start with current weights. Prefix reuse is allowed only when model version, state version, and evidence prefix all match. The replay loop in Figure~\ref{fig:pipeline} runs after corrections and does not belong to the ordinary daily forward pass.
+
+\subsection{Policy-conditioned detection and DecisionTrace}
+
+The StateUpdater does not read policy. After state construction, the Detector receives state, state change, policy text, and an applicability mask:
+\begin{equation}
+H^{D}_{u,d}=\mathrm{Transformer}([S_{u,d};\Delta S_{u,d};E_{p,d};M_{p,d}]),
+\qquad \hat y_{u,d}=\sigma(W_y h^D_{u,d}).
+\end{equation}
+Version~1 returns a risk probability, optional risk type, evidence references, and an abstention score. Type and severity heads enter training only after label audit. Routing policy only to the Detector isolates the update path; it does not establish statistical policy independence. Policy Swap is a sensitivity test, not a causal result.
+
+The updater also maintains a bounded evidence pool. Let $a_{e,k,d}$ be the cross-attention from evidence $e$ to slot $k$. After merging current evidence with decayed evidence from the previous day, $R_{k,d}$ keeps the 16 highest-scoring evidence IDs. Overwrite-on-observation slots carry the day's locators directly. If $b_{k,d}$ is the Detector's weight for slot $k$, the evidence score is
+\begin{equation}
+  r_{e,d}=\sum_k b_{k,d}a_{e,k,d}.
+\end{equation}
+Final references use per-modality quotas so that one high-frequency modality cannot fill the list.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+ node distance=6mm and 9mm,
+ box/.style={draw, rounded corners, align=center, minimum height=9mm, text width=30mm, font=\small},
+ arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box, fill=yellow!12] (risk) {Risk score and\\abstention};
+\node[box, fill=blue!8, right=of risk] (slots) {Slot weights\\and state deltas};
+\node[box, fill=green!10, right=of slots] (pool) {Bounded evidence pool\\per modality};
+\node[box, fill=purple!10, right=of pool] (src) {Requests, spans, regions,\\and relationship paths};
+\draw[arrow] (risk)--(slots);
+\draw[arrow] (slots)--(pool);
+\draw[arrow] (pool)--(src);
+\node[draw, rounded corners, below=8mm of slots, text width=47mm, align=center, font=\small] (tests) {Faithfulness tests: delete references, keep only references, compare with random equal-size evidence};
+\node[draw, rounded corners, below=8mm of pool, text width=47mm, align=center, font=\small] (replay) {Replay test: same evidence and versions must reconstruct the same state};
+\draw[arrow] (pool.south)--(tests.north east);
+\draw[arrow] (src.south)--(replay.north east);
+\end{tikzpicture}
+\caption{DecisionTrace maps a risk output through slot attribution to original evidence and is evaluated by deletion, keep-only, random-control, and replay tests.}
+\label{fig:trace}
+\end{figure}
+
+DecisionTrace stores \code{user\_id}, date, state and policy versions, risk score, score delta, evidence IDs, slot deltas, and abstention. Serving retains update gates, slot evidence pools, and final references. Deletion and replay run only for alerted users and evaluation samples. These scores are internal attributions. They count as faithful references only after E4, and they do not explain real-world causal mechanisms. The system stops at risk detection and evidence presentation; a separate authorized system must decide any enforcement action.
+
+\section{Learning objectives}
+
+\subsection{Daily risk objective}
+
+The initial pool may start with reported users to obtain a risk-enriched sample at modest cost. A report is a weak label, and an unreported user remains unlabeled. Online intervention is a medium-strength label because existing rules, models, and treatment policy select it. Human review under a fixed policy is a strong label. Each supervision record stores source, strength, creation time, maturity time, and policy version.
+
+\begin{equation}
+\mathcal L_{\mathrm{risk}}=-\frac{1}{\sum_{u,d}m_{u,d}w_{s(u,d)}}
+\sum_{u,d}m_{u,d}w_{s(u,d)}\left[q_{u,d}\log \hat y_{u,d}+(1-q_{u,d})\log(1-\hat y_{u,d})\right].
+\end{equation}
+Here $s\in\{\mathrm{weak},\mathrm{medium},\mathrm{strong}\}$ is label strength and $m_{u,d}$ indicates that the label passed its maturity window. Soft targets $q_{u,d}$ and source weights $w_s$ are estimated from precision and agreement on overlap with human review. Strong labels override weaker labels for the same user-day and policy. Conflicts retain provenance, are marked \code{conflict}, and are excluded from calibration. Reports support candidate discovery and auxiliary training; online interventions may enter weighted supervision; human review drives primary training, calibration, and testing.
+
+\subsection{Next-day representation prediction}
+
+State pretraining predicts the next day's frozen encoder representation. Let $z^+_{u,d+1}$ be the pooled encoding of the next event delta and let $z^-$ come from another user in the batch or a distant date:
+\begin{equation}
+\mathcal L_{\mathrm{future}}=-\sum_{u,d}\log
+\frac{\exp(\mathrm{sim}(P(S_{u,d}),z^+_{u,d+1})/\tau)}
+{\exp(\mathrm{sim}(P(S_{u,d}),z^+_{u,d+1})/\tau)+\sum_{z^-}\exp(\mathrm{sim}(P(S_{u,d}),z^-)/\tau)}.
+\end{equation}
+Samples without a next-day event do not contribute to this loss; absence is not encoded as a zero-vector target. Positive and negative examples obey the same availability-time cutoff, and adjacent dates from the same user are never negatives.
+
+\subsection{Stability on unchanged days}
+
+Days without new events remain in both training and inference. The stricter unchanged-day set $\mathcal N$ also requires rolling statistics, relationship snapshots, and profile fields to remain unchanged after window movement and corrections. State movement should then match deterministic decay:
+\begin{equation}
+\mathcal L_{\mathrm{stable}}=\sum_{(u,d)\in\mathcal N}
+\left\|S_{u,d}-\mathrm{Compose}(\mathrm{Decay}(H^{\mathrm{mem}}_{u,d-1},1),\mathrm{Project}(O_{u,d}))\right\|_2^2.
+\end{equation}
+This loss does not use human labels for ``low-impact'' evidence or recycle the model's own evidence ranking as training truth. Deletion, keep-only, and replay remain offline faithfulness tests.
+
+\subsection{Joint training and calibration}
+
+The joint objective is
+\begin{equation}
+  \mathcal L=\lambda_r\mathcal L_{\mathrm{risk}}+\lambda_f\mathcal L_{\mathrm{future}}+\lambda_s\mathcal L_{\mathrm{stable}}.
+\end{equation}
+Training first optimizes $\mathcal L_{\mathrm{future}}$ on unlabeled sequences, then adds mature risk labels. The stability term applies only to verified unchanged days. Probability calibration uses a separate set after model freezing. In every 30-day sequence, days 1--7 establish state and days 8--30 provide supervision. Each forward pass starts at day~1 with current parameters; gradients may be truncated between segments, but online state caches are never read.
+
+\section{Data preparation}
+
+\subsection{Time range, sampling unit, and splits}
+
+Raw histories retain up to 60 days. The first experiment uses the target day and the preceding 29 days for every modality. The sample key is \code{user\_id}, \code{target\_date}, \code{data\_version}, and \code{label\_version}. Cutoff time, business timezone, and lateness tolerance are frozen before extraction.
+
+Reported users may seed the candidate pool, but validation, calibration, and test sets also include background users matched on exposure, activity, region, and time. This supports false-positive measurement and prevents the model from learning only the profile of users who are easy to report. Background users stay unlabeled until a mature decision exists.
+
+Training, validation, calibration, test, and out-of-time sets follow calendar order. Adjacent sets are separated by at least the 30-day lookback plus the label maturity window. Labels, statistics, and graph edges are all truncated by availability time; current full tables cannot backfill historical snapshots. A user may appear in several time ranges to match production reuse. A separate subset of unseen user IDs measures cold start.
+
+\subsection{Source hierarchy and capacity audit}
+
+\begin{table}[t]
+\caption{Source tables and materialized products.}
+\label{tab:data}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{.12\textwidth}p{.23\textwidth}YY@{}}
+\toprule
+Layer & Keys & Main fields & Product \\
+\midrule
+Request & request, event, user IDs & time, scene, object, result, errors, content IDs & Ordered request subsequence \\
+Event & event and user IDs & type, name, interval, count, transitions & Event token and evidence list \\
+Text & text, request, event IDs & text, language, hash, span, availability & Dedup group and repetition features \\
+Image & image, request, event IDs & URI, hashes, OCR, region, availability & Dedup group and repetition features \\
+Daily observation & user, date, feature version & rolling statistics, relationships, profile, missingness & Observation slots \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\code{event\_id} organizes data; \code{event\_type\_code} and \code{event\_name} carry semantics. Duplicate identifiers are resolved by source version and availability time before event aggregation. Sessionized requests receive an explicit \code{id\_source=sessionized} marker so that their error can be measured separately.
+
+The initial limits are 32 requests per event, 64 events per user-day, and 512 events per 30 days; 8 text items per day and 64 per window with 8192 language tokens overall; and 4 images per day and 16 per window with about 4096 visual tokens. These are starting values. Before training, E0 reports P50/P90/P95/P99 activity, affected-user rate, truncated-evidence rate, type coverage before and after truncation, and peak memory. If critical-type coverage for P95 users falls below 95\%, the sampling policy changes before capacity increases.
+
+Text and image deduplication runs after time splitting and before encoding. Hash and similarity-model versions enter the data manifest. Repetition features use only members available by the target cutoff. Two reviewers estimate false-merge and missed-merge rates, with separate reporting for OCR, QR codes, faces, and changed outcomes. A failed threshold audit falls back to exact hashing rather than blocking the main experiment.
+
+\subsection{EvidenceEnvelope contract}
+
+\begin{table}[t]
+\caption{EvidenceEnvelope fields and hard checks.}
+\label{tab:envelope}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{.29\textwidth}YY@{}}
+\toprule
+Field & Purpose & Hard check \\
+\midrule
+evidence ID / semantic type & Stable reference and slot routing & Globally unique; fixed type enum \\
+request ID / event ID / ID source & Restore request-event hierarchy & Resolvable keys; synthetic IDs marked \\
+event time / availability / timezone & Ordering and point-in-time cutoff & Availability no later than cutoff \\
+source / encoder version & Reproduce data and representation & Nonempty and resolves to configuration \\
+locator & Field, span, region, or path reference & 100\% parse success on audit sample \\
+dedup group / repetition features & Compress content and retain frequency & Every member respects the cutoff \\
+quality flags / missing reason & Separate missing, delayed, and failed data & Missingness is never an ordinary zero \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Training sequences, labels, and versions}
+
+Each training example contains $\{\Delta E_{u,d},O_{u,d}\}_{d=1}^{30}$. Days 1--7 are burn-in; days 8--30 contribute risk loss after label maturity. On day $d$, \modelP{} and \modelC{} receive the same prefix from day~1 through $d$. The main test evaluates day~30 and separately reports the cold-start curve for days 8--29. A batch unfolds all 30 days with current parameters. If memory is insufficient, day-segmented truncated backpropagation is allowed, but each new batch still recomputes from day~1.
+
+The label table stores label time, maturity time, source, strength, policy version, review case, intervention-model version, appeal status, and censoring. Reports are weak, online interventions medium, and human review strong. Unreported and unintervened users are not negatives. The main result uses strong-label tests; weaker sources appear in separate sensitivity results. The model, encoders, projectors, data manifest, sampling rules, label mapping, and calibrator share one \code{run\_id}. A model upgrade replays the 30-day ledger with new weights.
+
+\section{Experimental design}
+
+\subsection{Research questions}
+
+The experiments answer four questions. RQ1 asks whether daily recurrence beats a continuous state recomputed from the same 30-day evidence, encoders, and compute budget. RQ2 separates recurrence from parameter count, token count, and additional evidence. RQ3 tests whether cited evidence affects the score and whether replay recovers the same state. RQ4 measures risk detection, calibration, and resource cost under temporal shift, missing modalities, and high activity.
+
+\subsection{Baselines and ablations}
+
+\paragraph{B0: TIBMLLM.}
+B0 reproduces the internal TIBMLLM path from its original documentation \cite{tibmllm}. A six-layer Transformer encodes field-vectorized account statistics; a frozen Qwen2-0.5B encodes a textual template of the same features; ITC aligns both sides. The image branch uses SigLIP-ViT and a pooling projector, then connects behavior and vision features to Qwen2-0.5B through separate projectors. Linear discrimination and autoregressive heads are both retained, with major encoders and the LLM frozen and LoRA trained. B0 covers the implemented statistics, text, and image path only. Its different backbone and input organization make it a business reference rather than evidence for a causal benefit of recurrence.
+
+\paragraph{C2: snapshot continuous slots.}
+\modelC{} is a matched snapshot model built from Slot Attention, Perceiver, BLIP-2, and LLaVA mechanisms \cite{slotattention,perceiver,blip2,llava}. Learnable queries compress variable-length multimodal inputs into fixed slots, which a projector maps to Detector tokens. An internal RcMLLM implementation provides the adjacent projector interface \cite{rcmllm}. \modelC{} shares the 30-day samples, encoders, projectors, slot semantics, detector, labels, parameter budget, and sampling with \modelP{}. Its only structural difference is that every supervised day recomputes state from the visible prefix rather than passing memory from the previous day.
+For modality $m$,
+\begin{align}
+S_{\mathrm{user}} &= \mathrm{SlotFusion}(\{A_m(H_m),M_m,\Delta t_m\}_m)\in\mathbb R^{B\times K\times H},\\
+T_{\mathrm{user}} &= \mathrm{LN}(S_{\mathrm{user}})W_{\mathrm{state}}+b_{\mathrm{state}}\in\mathbb R^{B\times K\times D}.
+\end{align}
+$T_{\mathrm{user}}$ enters the same Detector as \modelP{}. The comparison is valid only when user-days, limits, sampled inputs, random seeds, trainable parameters, and FLOPs are matched. C1 pools \modelC{} into one vector and adds a projection layer to match parameter count; it diagnoses slot capacity and does not support the main claim.
+
+\paragraph{P: daily recurrent state.}
+\modelP{} is the candidate delivery model. Event-triggered memory follows internal risk-sequence work and MIMN/UIC \cite{risksequence,mimn}; daily incremental refresh follows Q-Anchor \cite{qanchor}. The combination of recursive events and overwritten statistics or relationships is our design. \modelP{} and \modelC{} share 30-day samples and 7-day burn-in. Training and evaluation report encoder FLOPs, StateUpdater or SlotFusion FLOPs, peak memory, and state storage per user-day. If compute cannot be matched within 10\%, the study reports a quality-cost curve and does not claim a structural gain.
+
+\begin{table}[t]
+\caption{Models used in the main comparison.}
+\label{tab:models}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{.10\textwidth}YYp{.20\textwidth}@{}}
+\toprule
+Model & State path & Purpose & Main-claim evidence \\
+\midrule
+B0 & TIBMLLM behavior, text, and image path & Current business reference & No \\
+C1 & Recompute one continuous vector & Single-vector diagnostic & No \\
+C2 & Recompute fixed semantic slots & Matched recurrence baseline & Yes \\
+P & Recurrent event memory plus overwritten observations & Candidate system & Yes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+System ablations remove previous state, incorrectly accumulate daily observations, remove time gaps, remove $\mathcal L_{\mathrm{future}}$ or $\mathcal L_{\mathrm{stable}}$, remove one modality, remove state deltas, or remove policy input. Availability-time cutoff is a correctness condition and cannot be disabled; an experiment that admits future information is invalid.
+
+\subsection{Metrics and experiment matrix}
+
+The primary metric is user-day AUPRC. We also report AUROC, precision at fixed recall, false positives per thousand user-days, and Brier score. Thresholds are selected only on the strong-label calibration set. The primary test uses human-reviewed labels; medium and weak labels appear in sensitivity analyses. When a reliable first-risk day exists, we report lead-time distributions. Every result is broken down by out-of-time data, language, region, activity, event count, and missing modality.
+
+State metrics include unchanged-day drift, 30-day replay consistency, slot utilization, update-gate distribution, and stored bytes per user. No-new-multimodal-data days also report score drift, historical-evidence hit rate, \code{stale\_days}, and abstention. DecisionTrace is evaluated with citation precision and recall, comprehensiveness after deletion, sufficiency under keep-only evidence, and equal-size random controls. Engineering metrics cover preprocessing throughput, encoder-cache hit rate, peak training memory, FLOPs per user-day, update latency, and correction-replay cost.
+
+\begin{table}[t]
+\caption{Core experiment matrix.}
+\label{tab:experiments}
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{.13\textwidth}YYY@{}}
+\toprule
+Experiment & Controls & Metrics & Falsifiable result \\
+\midrule
+E0 audit & 30-day data; tune limits only on train & Coverage, truncation, dedup errors, label agreement, leakage & Point-in-time data are reproducible and limits retain critical types \\
+E1 encoders & Pair candidates per structured modality; freeze Qwen3-VL & AUPRC, throughput, memory, locator success & Selected encoder is competitive on quality-cost and traceable \\
+E2 closed loop & Freeze encoders; train projector, updater, detector & Convergence, AUPRC, replay, resource use & One end-to-end run fits the assigned budget \\
+E3 C2 vs. P & Match samples, sampling, encoders, slots, detector, parameters, compute & AUPRC, OOT AUPRC, lead time, storage, FLOPs & Any gain comes from daily recurrence \\
+E4 trace & Delete, keep, random-delete, and replay & Comprehensiveness, sufficiency, citation metrics, replay error & References reflect model dependence and state is reproducible \\
+E5 shift & Freeze model; slice time, language, region, activity, missingness & AUPRC, false positives, Brier, risk-coverage, latency & Result does not depend on one period or complete modalities \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Implementation and execution plan}
+
+\subsection{Implementation boundary}
+
+The codebase is divided into \code{schema}, \code{ledger}, \code{event\_builder}, \code{dedup}, \code{label\_builder}, \code{encoders}, \code{state\_updater}, \code{snapshot\_store}, \code{detector}, \code{decision\_trace}, \code{trainer}, and \code{evaluation}. The snapshot store serves inference and audit only. On days without new data, the inference runner may read a compatible state and existing evidence; the trainer may not use that hidden state.
+
+Version~1 omits recursive graph state, discrete quantization, intraday streaming updates, and a separate verification model. Relationship data enters through the daily RELATION slot. Encoders, samplers, and state updaters expose version IDs and deterministic replay interfaces. Training starts only after evidence-manifest, label-maturity, and resource-budget checks pass.
+
+\subsection{Staged training}
+
+D0 freezes the 30-day window, cutoff, lateness rule, sessionization, limits, deduplication, label maturity, and temporal split. E0 audits capacity and selects structured-data encoders. Text and image backbones start frozen under the official Qwen3-VL fine-tuning interface; E1 determines the final unfreezing boundary \cite{qwenfinetune,mllmtrain}. Any threshold change creates a new \code{data\_version}.
+
+M0 trains the smallest closed loop: fixed encoders with trainable projectors, StateUpdater, and binary Detector, using $\mathcal L_{\mathrm{future}}$ and $\mathcal L_{\mathrm{risk}}$. Unchanged-day stability and DecisionTrace enter after convergence. \modelC{} and \modelP{} share one training script and switch state construction through configuration. After freezing, temperature scaling or isotonic regression is fit on the calibration set, followed by E3--E5. B0 may reproduce in parallel and cannot block the matched main experiment.
+
+\subsection{Twelve-week plan and hard gates}
+
+\begin{table}[t]
+\caption{Twelve-week execution plan.}
+\label{tab:plan}
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{.10\textwidth}p{.20\textwidth}YY@{}}
+\toprule
+Weeks & Focus & Output & Exit gate \\
+\midrule
+1--2 & Ledger, labels, capacity & Hierarchy, cutoff, dedup audit, label reliability, budget & Zero time travel; sources resolve; measured training budget \\
+3--4 & Encoders and interface & Structured encoder choice; Qwen3-VL cache; locator test & Contract tests pass for output, mask, version, locator \\
+5--6 & C2 and minimum loop & Snapshot slots, binary risk, future prediction, calibration smoke test & Loss decreases; better than constant; run fits budget \\
+7--8 & P recurrence & Burn-in, supervision, overwrite, replay, stability & No online cache in training; deterministic replay; bounded drift \\
+9 & DecisionTrace & Gates, candidate evidence, slot deltas, references & References resolve to original requests or content \\
+10--11 & Matched comparison & Equal-budget study, ablations, OOT, missingness, activity slices & Inputs and compute are auditable; slices have acceptable degradation \\
+12 & Freeze and report & Calibration, intervals, resource bill, failures, reproduction list & All hard gates pass; no test-set tuning \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Five hard gates stop the experiment. The data gate requires availability-time truncation, resolvable evidence, and nonoverlapping input windows. The training gate requires a current-parameter sequence unfold, no cached hidden states, and finite losses and gradients. The label gate requires source strata, maturity rules, reliability estimates, conflict handling, and censoring rules. The resource gate requires a measured 30-day run within the assigned GPU, memory, and schedule. The attribution gate requires auditable data, parameter, and compute matching between \modelC{} and \modelP{}; otherwise the result is a quality-cost comparison only.
+
+Primary metrics, slices, noninferiority margins, seeds, and stopping rules are registered before the frozen test set is viewed. Validation selects models, calibration selects thresholds and probability mapping, and the test set runs only frozen candidates. One \code{run\_id} binds configuration, code commit, data and label versions, model, calibrator, and result tables. Time travel, window overlap, or unresolved evidence returns the work to D0. Replay failure, persistent unchanged-day drift, or training dependence on online caches stops release. A missing modality uses an explicit \code{missing\_reason}; it is never replaced by an ordinary zero vector.
+
+\section{Limitations, risk, and claim scope}
+
+Daily recurrence can accumulate model error, and model upgrades require ledger replay, so its total cost may exceed window recomputation. A 30-day window can miss older signals. Limits of 512 events, 64 text items, and 16 images truncate extremely active users. Deduplication thresholds, sessionization, and relationship observations add their own errors. Reports, interventions, and human review arise from different selection processes, which creates sampling bias and maturity delay. Starting from reported users also fails to represent the full population. Source stratification, strong-label testing, matched background users, replay, and slice evaluation reduce these risks but cannot remove them.
+
+The external claim should remain narrow. EviState places request-event-content organization, overwrite-on-observation inputs, replayable continuous state, policy-conditioned detection, and DecisionTrace in one training and evaluation protocol. A matched snapshot model tests the incremental value of recurrence. We do not claim to have introduced dynamic user representation, multimodal risk detection, continuous state, or deletion-based explanation. Literature search bounds the visible prior art but cannot prove absolute priority. The method claim depends on E3 supporting state improvement and E4 supporting evidence faithfulness.
+
+Privacy and compliance are part of the method boundary. Training requires data minimization, access controls, de-identification, and retention limits. Outputs contain only the evidence summary and references needed for review. A separate authorized system must decide downstream action; the risk probability alone is insufficient.
+
+\section{Conclusion}
+
+EviState is ready for experimental implementation as a daily user-risk model. Requests are grouped into events, event-bound text and images enter the event delta, and rolling statistics, relationship snapshots, and profile fields overwrite daily observations. On a day without new multimodal data, a compatible historical state and existing evidence can still support inference, with staleness recorded explicitly. Expired state or insufficient evidence produces abstention. The Detector applies the current policy, and DecisionTrace records state changes and evidence references. Training uses 30 days, with 7 burn-in days and 23 supervised days, while online state updates remain isolated from offline parameter learning.
+
+The next stage is intentionally narrow: audit data and labels, freeze encoders, establish the minimum loop, compare \modelC{} with \modelP{}, evaluate DecisionTrace faithfulness, and run out-of-time tests. Daily recurrence reaches delivery only if \modelP{} beats \modelC{} on matched data and compute while replay and evidence tests also pass.
+
+\begin{thebibliography}{99}
+\bibitem{foundv2} \emph{FOUNDv2: Learning Unified User Quantized Tokenizers for User Representation}. arXiv:2508.00956v3. \url{https://arxiv.org/abs/2508.00956v3}.
+\bibitem{tokenminds} \emph{TokenMinds: Discrete User Tokens for Large-Scale Recommendation}. arXiv:2606.25147. \url{https://arxiv.org/abs/2606.25147}.
+\bibitem{tokenrec} \emph{TokenRec: Learning to Tokenize ID for LLM-based Generative Recommendations}. arXiv:2406.10450v3. \url{https://arxiv.org/abs/2406.10450v3}.
+\bibitem{beat} \emph{BEAT: Behavior-Enhanced Discrete User and Item Tokens}. arXiv:2512.15614v1. \url{https://arxiv.org/abs/2512.15614v1}.
+\bibitem{h2gcn} \emph{H2GCN: Beyond Homophily in Graph Neural Networks}. arXiv:2006.11468v2. \url{https://arxiv.org/abs/2006.11468v2}.
+\bibitem{hgt} \emph{Heterogeneous Graph Transformer}. arXiv:2003.01332. \url{https://arxiv.org/abs/2003.01332}.
+\bibitem{todyformer} \emph{Todyformer: Towards Scalable Dynamic Graph Learning with Temporal Tokenization}. arXiv:2402.05944. \url{https://arxiv.org/abs/2402.05944}.
+\bibitem{gqt} \emph{Graph Quantized Tokenization}. arXiv:2410.13798v2. \url{https://arxiv.org/abs/2410.13798v2}.
+\bibitem{msmbd} \emph{MSM-BD: Multi-Source Multimodal Bot Detection}. arXiv:2501.00204. \url{https://arxiv.org/abs/2501.00204}.
+\bibitem{botsai} \emph{BotSAI: Multimodal Social Bot Detection with Invariant and Specific Representations}. arXiv:2408.03096. \url{https://arxiv.org/abs/2408.03096}.
+\bibitem{eraser} \emph{ERASER: A Benchmark to Evaluate Rationalized NLP Models}. arXiv:1911.03429v2. \url{https://arxiv.org/abs/1911.03429v2}.
+\bibitem{graphmask} \emph{GraphMask: Interpreting Graph Neural Networks for NLP with Differentiable Edge Masking}. arXiv:2010.00577v3. \url{https://arxiv.org/abs/2010.00577v3}.
+\bibitem{cfgnn} \emph{CF-GNNExplainer: Counterfactual Explanations for Graph Neural Networks}. arXiv:2102.03322v4. \url{https://arxiv.org/abs/2102.03322v4}.
+\bibitem{coge} \emph{CoGE: Distribution-Compliant Counterfactual Explanations for Graph Neural Networks}. arXiv:2010.13663v1. \url{https://arxiv.org/abs/2010.13663v1}.
+\bibitem{tgnnexplainer} \emph{Explaining Temporal Graph Models through an Explorer-Navigator Framework}. ICLR 2023. \url{https://iclr.cc/virtual/2023/poster/11343}.
+\bibitem{tempme} \emph{TempME: Towards the Explainability of Temporal Graph Neural Networks via Motif Discovery}. arXiv:2310.19324. \url{https://arxiv.org/abs/2310.19324}.
+\bibitem{fttransformer} \emph{Revisiting Deep Learning Models for Tabular Data}. arXiv:2106.11959. \url{https://arxiv.org/abs/2106.11959}.
+\bibitem{sasrec} \emph{Self-Attentive Sequential Recommendation}. arXiv:1808.09781. \url{https://arxiv.org/abs/1808.09781}.
+\bibitem{qwen3vl} \emph{Qwen3-VL Technical Report}. arXiv:2511.21631. \url{https://arxiv.org/abs/2511.21631}.
+\bibitem{qwenembedding} \emph{Qwen3-VL-Embedding: Advancing Multimodal Retrieval and Representational Learning}. arXiv:2601.04720v2. \url{https://arxiv.org/abs/2601.04720v2}.
+\bibitem{slotattention} Locatello et al. \emph{Object-Centric Learning with Slot Attention}. arXiv:2006.15055. \url{https://arxiv.org/abs/2006.15055}.
+\bibitem{perceiver} Jaegle et al. \emph{Perceiver: General Perception with Iterative Attention}. arXiv:2103.03206. \url{https://arxiv.org/abs/2103.03206}.
+\bibitem{blip2} Li et al. \emph{BLIP-2: Bootstrapping Language-Image Pre-training with Frozen Image Encoders and Large Language Models}. arXiv:2301.12597v3. \url{https://arxiv.org/abs/2301.12597v3}.
+\bibitem{llava} Liu et al. \emph{Visual Instruction Tuning}. arXiv:2304.08485. \url{https://arxiv.org/abs/2304.08485}.
+\bibitem{qanchor} \emph{Query as Anchor: Scenario-Adaptive User Representation via Large Language Model}. arXiv:2602.14492v2. \url{https://arxiv.org/abs/2602.14492v2}.
+\bibitem{mimn} Pi et al. \emph{Practice on Long Sequential User Behavior Modeling for Click-Through Rate Prediction}. arXiv:1905.09248v3. \url{https://arxiv.org/abs/1905.09248v3}.
+\bibitem{sglang} Zheng et al. \emph{SGLang: Efficient Execution of Structured Language Model Programs}. arXiv:2312.07104v2. \url{https://arxiv.org/abs/2312.07104v2}.
+\bibitem{qwenrepo} Qwen Team. \emph{Qwen3-VL Official Repository}. \url{https://github.com/QwenLM/Qwen3-VL}.
+\bibitem{qwenfinetune} Qwen Team. \emph{Qwen3-VL Fine-Tuning Framework}. \url{https://github.com/QwenLM/Qwen3-VL/tree/main/qwen-vl-finetune}.
+\bibitem{lora} Hu et al. \emph{LoRA: Low-Rank Adaptation of Large Language Models}. arXiv:2106.09685v2. \url{https://arxiv.org/abs/2106.09685v2}.
+\bibitem{tibmllm} TIBMLLM project documentation: behavioral statistics encoding, behavior-text contrastive learning, and multimodal training. Internal document. \url{https://bytedance.larkoffice.com/docx/Rc41dTTI0oxhgmxelrfcugjrnNg}.
+\bibitem{rcmllm} RcMLLM project documentation: LLaVA-style visual projector and special-token input interface. Internal document. \url{https://bytedance.larkoffice.com/docx/PSmodBspDo8zWJx7ykMcLtMDnfc}.
+\bibitem{risksequence} Behavioral sequence models for risk control: MIU/NTM memory matrices and event-triggered updates. Internal document. \url{https://bytedance.larkoffice.com/wiki/wikcniiZrxzRzIIw400jrRMy8Ge}.
+\bibitem{graphsageinternal} Multi-view subgraph sampling and GraphSAGE contrastive learning. Internal document. \url{https://bytedance.larkoffice.com/docx/IzIqdlm6Qo0TuvxQCNtco7iEnSd}.
+\bibitem{mllmtrain} MLLM training workflow: SFT and LoRA entry points and configuration. Internal document. \url{https://bytedance.larkoffice.com/docx/VqxOdkyidojTikxrCVDcsSvMnjf}.
+\bibitem{omnirec} OmniRec user-sequence append and cache documentation. Internal document. \url{https://bytedance.larkoffice.com/docx/Hv90dmfqGoxqKnxVsPWcLQIpnKf}.
+\end{thebibliography}
+
+\end{document}

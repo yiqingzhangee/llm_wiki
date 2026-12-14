@@ -1,0 +1,22 @@
+seed: 42
+window_days: 7
+burn_in_days: 6
+supervised_days: 1
+business_types: [COMMENT, FEED]
+modalities: [behavior, statistics, content_text, content_image]
+timestamp_unit: unix_seconds
+timezone: UTC
+business_day_start: "00:00:00"
+daily_cutoff_local_time: null
+cutoff_source: security_dm.dim_evistate_mvp_user_di.as_of_time
+cutoff_semantics: per_user_anchor
+candidate_start_date: "20261013"
+candidate_end_date: "20261019"
+partition_gate_passed: true
+time_contract_status: blocked
+time_contract_blockers:
+  - partition_date_is_not_the_anchor_day_for_all_rows
+  - statistics_observation_available_time_missing
+  - aggregated_text_image_element_sidecars_not_verified
+fixture_only: true
+formal_experiment_ready: false

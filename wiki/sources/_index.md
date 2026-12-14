@@ -6,6 +6,16 @@
 
 ## 网络与飞书分享（非 `raw/` 来源）
 
+- [来源-Omni与SigLIP2训练机制核查.md](multimodal/来源-Omni与SigLIP2训练机制核查.md)
+  - 来源：Qwen2.5/3-Omni、Qwen3-VL、SigLIP 2、LLaVA-1.5 及官方 checkpoint 说明；区分表征、接口、联合任务与语音输出训练
+- [来源-生成模型到决策模型训练方法核查.md](reasoning-training/来源-生成模型到决策模型训练方法核查.md)
+  - 来源：Toolformer、DPO、DeepSeekMath 和 Agent Lightning；区分有界判断、多步策略与未运行的通用训练设计
+- [来源-Leiden与模块度分辨率限制核查.md](graph/来源-Leiden与模块度分辨率限制核查.md)
+  - 来源：PNAS 2007 模块度限制、Leiden 2019、CPM 2011 及官方文档；保留固定参数、解析比较与算法迭代保证边界
+- [来源-e-means与PLSCAN团伙发现适配核查.md](applications/来源-e-means与PLSCAN团伙发现适配核查.md)
+  - 来源：e-means 与 PLSCAN 固定修订源码、原论文及 CopyCatch/SynchroTrap/FRAUDAR；区分可用 API、协同证据参考与未验证适配设计
+- [来源-聚类算法近一年公开研究核查-2026.md](applications/来源-聚类算法近一年公开研究核查-2026.md)
+  - 来源：2025-12-13 至 2026-12-13 的聚类论文、正式出版记录与公开实现；区分首发、作者实验和未复现边界
 - [来源-LUMOS多模态用户行为预测-2026.md](applications/来源-LUMOS多模态用户行为预测-2026.md)
   - 来源：arXiv:2512.08957v2；多模态用户行为时间序列模型
 - [来源-MultiModalPFN多模态表格学习-2026.md](applications/来源-MultiModalPFN多模态表格学习-2026.md)

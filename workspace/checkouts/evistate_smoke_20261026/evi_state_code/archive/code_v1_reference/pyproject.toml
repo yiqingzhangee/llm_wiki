@@ -1,0 +1,29 @@
+[project]
+name = "omnirisk"
+version = "0.1.0"
+description = "Evidence-Grounded Dynamic Risk State: daily recurrent user risk state with evidence tracing"
+authors = [
+    { name = "zhangyiqing", email = "zhangyiqing.albert@bytedance.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.3",
+    "pyyaml>=6.0.3",
+    "scikit-learn>=1.9.1",
+    "torch>=2.14.0",
+]
+
+[project.optional-dependencies]
+vl = [
+    "pillow>=12.3.0",
+    "transformers>=5.17.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.2,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]

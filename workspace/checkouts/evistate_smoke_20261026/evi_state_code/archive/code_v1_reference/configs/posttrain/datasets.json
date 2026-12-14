@@ -1,0 +1,14 @@
+{
+  "omnirisk_sft_train": {
+    "annotation_path": "/data/omnirisk/sft/multimodal/train.jsonl",
+    "data_path": "/data/omnirisk/images"
+  },
+  "omnirisk_content_sft_train": {
+    "annotation_path": "/data/omnirisk/sft/content/train.jsonl",
+    "data_path": ""
+  },
+  "omnirisk_image_sft_train": {
+    "annotation_path": "/data/omnirisk/sft/image/train.jsonl",
+    "data_path": "/data/omnirisk/images"
+  }
+}
