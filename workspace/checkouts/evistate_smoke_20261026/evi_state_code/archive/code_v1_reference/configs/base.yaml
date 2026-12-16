@@ -1,0 +1,21 @@
+# Startup values from the report; every change to data caps must bump data_version.
+data:
+  window_days: 30
+  burn_in_days: 7
+  timezone: Asia/Shanghai
+  lateness_minutes: 0
+
+model:
+  hidden: 256
+  slots_per_group: 4
+  state_mode: recurrent   # recurrent = P, snapshot = C2 (same script, config switch)
+  model_version: p-v1
+  state_version: state-v1
+
+train:
+  device: cuda
+  amp_dtype: bfloat16
+  stage: joint            # run "future" first on unlabeled sequences, then "joint"
+  lr: 1.0e-4
+  batch_size: 32
+  tbptt_days: null

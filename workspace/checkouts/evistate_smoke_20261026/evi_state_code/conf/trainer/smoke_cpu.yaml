@@ -1,0 +1,12 @@
+device: cpu
+stage: pretrain
+learning_rate: 0.001
+batch_size: 2
+max_steps: 1
+gradient_clip: 1.0
+lambda_risk: 1.0
+lambda_future: 1.0
+temperature: 0.1
+negative_min_gap_days: 7
+target_version: fixture-target-v1
+online_snapshot: forbidden

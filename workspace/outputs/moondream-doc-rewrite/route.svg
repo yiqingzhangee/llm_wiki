@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="540" viewBox="0 0 1120 540">
+<rect x="0" y="0" width="1120" height="540" rx="20" fill="#f8fafc"/>
+<text x="40" y="46" font-family="Noto Sans SC" font-size="26" font-weight="700" fill="#142c43">Moondream 在内容管线中的位置</text>
+<text x="40" y="78" font-family="Noto Sans SC" font-size="17" fill="#536779">视觉筛选决定是否送审；完整政策判断由下游完成</text>
+<rect x="40" y="218" width="180" height="92" rx="18" fill="#e2eaf2" stroke="#7890a6" stroke-width="2"/>
+<text x="64" y="255" font-family="Noto Sans SC" font-size="21" fill="#142c43">抽帧与 YOLO</text>
+<text x="64" y="283" font-family="Noto Sans SC" font-size="17" fill="#536779">候选帧与分数</text>
+<polygon points="330,203 405,264 330,325 255,264" fill="#fff0d1" stroke="#cc9a37" stroke-width="2"/>
+<text x="293" y="259" font-family="Noto Sans SC" font-size="19" fill="#674c17">分数</text>
+<text x="293" y="284" font-family="Noto Sans SC" font-size="19" fill="#674c17">分流</text>
+<polyline points="220,264 249,264" fill="none" stroke="#567086" stroke-width="3"/><polygon points="254,264 244,258 244,270" fill="#567086"/>
+<polyline points="330,203 330,141 940,141 940,214" fill="none" stroke="#178569" stroke-width="3"/><polygon points="940,220 934,208 946,208" fill="#178569"/>
+<text x="425" y="128" font-family="Noto Sans SC" font-size="18" fill="#178569">nudity ≥ 0.90：直接送下游，绕过 Moondream</text>
+<polyline points="405,264 496,264" fill="none" stroke="#2865a0" stroke-width="3"/><polygon points="503,264 490,258 490,270" fill="#2865a0"/>
+<rect x="510" y="218" width="250" height="92" rx="18" fill="#e5f0ff" stroke="#5082b5" stroke-width="2"/>
+<text x="548" y="255" font-family="Noto Sans SC" font-size="22" font-weight="700" fill="#204e7e">Moondream</text>
+<text x="548" y="283" font-family="Noto Sans SC" font-size="18" fill="#204e7e">判断可见视觉风险</text>
+<text x="438" y="195" font-family="Noto Sans SC" font-size="17" fill="#2865a0">nudity / non-nudity 中间区间 0.30–0.90</text>
+<polyline points="760,264 826,264" fill="none" stroke="#178569" stroke-width="3"/><polygon points="833,264 820,258 820,270" fill="#178569"/>
+<text x="776" y="246" font-family="Noto Sans SC" font-size="17" fill="#178569">命中</text>
+<rect x="840" y="220" width="240" height="90" rx="18" fill="#dff3eb" stroke="#52a48b" stroke-width="2"/>
+<text x="871" y="257" font-family="Noto Sans SC" font-size="21" fill="#145c49">下游 VLM / LLM</text>
+<text x="871" y="284" font-family="Noto Sans SC" font-size="18" fill="#145c49">完整信息与政策审核</text>
+<polyline points="635,310 635,375" fill="none" stroke="#7890a6" stroke-width="2"/><polygon points="635,382 629,370 641,370" fill="#7890a6"/>
+<ellipse cx="635" cy="416" rx="135" ry="34" fill="#edf1f5" stroke="#7890a6" stroke-width="2"/>
+<text x="540" y="422" font-family="Noto Sans SC" font-size="18" fill="#536779">未命中：不新增送审</text>
+<polyline points="330,325 330,401 422,401" fill="none" stroke="#a97b2e" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="40" y="401" font-family="Noto Sans SC" font-size="17" fill="#875f20">低分、分数缺失、抽帧失败</text>
+<text x="40" y="430" font-family="Noto Sans SC" font-size="17" fill="#875f20">→ 兜底规则与漏检抽样仍待确认</text>
+<text x="40" y="490" font-family="Noto Sans SC" font-size="17" fill="#536779">可选前置过滤只作用于 Moondream 候选路径；每次减流都要同时统计丢失的内容级召回。</text>
+<text x="40" y="518" font-family="Noto Sans SC" font-size="16" fill="#536779">来源：设计 §2；分数边界及失败处理应以最终服务契约为准。</text>
+</svg>

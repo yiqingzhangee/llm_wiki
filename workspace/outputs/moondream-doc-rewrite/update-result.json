@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "document": {
+      "new_blocks": [
+        {
+          "block_id": "doxcnfc6mZiV1i6vyrVlxahcsYF",
+          "block_token": "BfQMwIin3hwJ9BbdA31m5IBeyXe",
+          "block_type": "whiteboard"
+        },
+        {
+          "block_id": "doxcnbRXZROF1HzJYyprAMnRrPh",
+          "block_token": "DQNXwT5BzhSZrxbCv8smQA6lyte",
+          "block_type": "whiteboard"
+        }
+      ],
+      "revision_id": 9,
+      "url": "https://bytedance.my.larkoffice.com/docx/R3Uzdf8s7oJbiKx8drMmF2wCy94"
+    },
+    "result": "success",
+    "warnings": []
+  }
+}

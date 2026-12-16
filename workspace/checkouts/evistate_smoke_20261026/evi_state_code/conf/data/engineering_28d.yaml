@@ -1,0 +1,10 @@
+seed: 42
+start_date: "20260922"
+end_date: "20261019"
+window_days: 28
+burn_in_days: 7
+supervised_days: 21
+business_types: [COMMENT, FEED]
+timestamp_unit: unix_seconds
+timezone: UTC
+fixture_only: true

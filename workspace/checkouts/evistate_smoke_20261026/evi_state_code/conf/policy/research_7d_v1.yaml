@@ -1,0 +1,9 @@
+registry_version: research_7d_policy_registry_v1
+interval_semantics: half_open
+timestamp_unit: unix_seconds
+timezone: UTC
+policies: []
+status: blocked
+blockers:
+  - approved_policy_text_missing
+  - policy_effective_interval_missing
