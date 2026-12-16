@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "brand_id": "example-brand-pending",
+  "rule_version": "pending-v1",
+  "enabled": false,
+  "resources": {
+    "master": {"uri": null, "sha256": null, "approval_status": "pending", "approval_reference": null},
+    "specification": {"uri": null, "sha256": null, "approval_status": "pending", "approval_reference": null}
+  },
+  "variants": [{
+    "variant_id": "pending-primary",
+    "description": "占位变体，须替换为经批准的品牌母版及适用工艺",
+    "approval_status": "pending",
+    "materials": [],
+    "processes": []
+  }],
+  "rules": [{
+    "rule_id": "aspect-ratio",
+    "description": "在有效品牌坐标系中测量整体宽高比；未获得批准值，当前不启用",
+    "enabled": false,
+    "required_for_overall_pass": true,
+    "metric": "aspect_ratio",
+    "unit": "ratio",
+    "source": {"uri": null, "sha256": null, "approval_status": "pending", "approval_reference": null},
+    "source_locator": null,
+    "variant_ids": ["pending-primary"],
+    "surface_types": ["digital", "planar"],
+    "allowed_alignment": ["translation", "rotation", "uniform_scale"],
+    "measurability": {
+      "independent_geometry_required": true,
+      "metric_scale_required": false,
+      "color_calibration_required": false,
+      "required_region": "whole_logo",
+      "min_effective_pixels_reference": null,
+      "uncertainty_budget_reference": null
+    },
+    "tolerance": null,
+    "on_unmeasurable": "UNMEASURABLE"
+  }]
+}

@@ -6,6 +6,8 @@
 
 ## 网络与飞书分享（非 `raw/` 来源）
 
+- [来源-图标设计规范检测技术调研-2026](multimodal/来源-图标设计规范检测技术调研-2026.md)
+  - 来源：公开品牌资料、OpenCV、检测/匹配/分割与曲面研究、计量和色彩资料；核查二十三项依据及未验证边界
 - [来源-Omni与SigLIP2训练机制核查.md](multimodal/来源-Omni与SigLIP2训练机制核查.md)
   - 来源：Qwen2.5/3-Omni、Qwen3-VL、SigLIP 2、LLaVA-1.5 及官方 checkpoint 说明；区分表征、接口、联合任务与语音输出训练
 - [来源-生成模型到决策模型训练方法核查.md](reasoning-training/来源-生成模型到决策模型训练方法核查.md)

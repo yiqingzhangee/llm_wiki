@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "图标设计规范检测规则配置",
+  "description": "结构校验；来源真实性、单位一致性、上下限顺序和实际测量能力须由运行时另行验证。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "brand_id", "rule_version", "enabled", "resources", "variants", "rules"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "brand_id": {"type": "string", "minLength": 1},
+    "rule_version": {"type": "string", "minLength": 1},
+    "enabled": {"type": "boolean"},
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["master", "specification"],
+      "properties": {
+        "master": {"$ref": "#/$defs/resource"},
+        "specification": {"$ref": "#/$defs/resource"}
+      }
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["variant_id", "description", "approval_status"],
+        "properties": {
+          "variant_id": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1},
+          "approval_status": {"enum": ["pending", "approved", "rejected"]},
+          "materials": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+          "processes": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/rule"}
+    }
+  },
+  "allOf": [{
+    "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
+    "then": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "master": {"$ref": "#/$defs/approved_resource"},
+            "specification": {"$ref": "#/$defs/approved_resource"}
+          }
+        }
+      }
+    }
+  }],
+  "$defs": {
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri", "sha256", "approval_status", "approval_reference"],
+      "properties": {
+        "uri": {"type": ["string", "null"], "minLength": 1},
+        "sha256": {"type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$"},
+        "approval_status": {"enum": ["pending", "approved", "rejected"]},
+        "approval_reference": {"type": ["string", "null"], "minLength": 1}
+      }
+    },
+    "approved_resource": {
+      "allOf": [
+        {"$ref": "#/$defs/resource"},
+        {
+          "properties": {
+            "uri": {"type": "string", "minLength": 1},
+            "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+            "approval_status": {"const": "approved"},
+            "approval_reference": {"type": "string", "minLength": 1}
+          }
+        }
+      ]
+    },
+    "tolerance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lower", "upper", "boundary_inclusive", "decision_policy_reference"],
+      "properties": {
+        "lower": {"type": ["number", "null"]},
+        "upper": {"type": ["number", "null"]},
+        "boundary_inclusive": {"type": "boolean"},
+        "decision_policy_reference": {"type": "string", "minLength": 1}
+      },
+      "anyOf": [
+        {"properties": {"lower": {"type": "number"}}},
+        {"properties": {"upper": {"type": "number"}}}
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id", "description", "enabled", "required_for_overall_pass",
+        "metric", "unit", "source", "source_locator", "variant_ids",
+        "surface_types", "allowed_alignment", "measurability",
+        "tolerance", "on_unmeasurable"
+      ],
+      "properties": {
+        "rule_id": {"type": "string", "minLength": 1},
+        "description": {"type": "string", "minLength": 1},
+        "enabled": {"type": "boolean"},
+        "required_for_overall_pass": {"type": "boolean"},
+        "metric": {
+          "enum": [
+            "width", "height", "aspect_ratio", "component_ratio", "spacing",
+            "internal_angle", "carrier_relative_angle", "contour_distance",
+            "clearance", "delta_e00", "missing_area_ratio", "topology_error",
+            "text_error"
+          ]
+        },
+        "unit": {"enum": ["px", "mm", "ratio", "degree", "logo_unit", "delta_e00", "count"]},
+        "source": {"$ref": "#/$defs/resource"},
+        "source_locator": {"type": ["string", "null"], "minLength": 1},
+        "variant_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "surface_types": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["digital", "planar", "ribbon", "cylinder", "freeform"]}
+        },
+        "allowed_alignment": {
+          "description": "最终规则比较的自由度；载体几何校正是独立步骤，禁止用图标自由形变消除待检缺陷。",
+          "type": "array", "uniqueItems": true,
+          "items": {"enum": ["translation", "rotation", "uniform_scale"]}
+        },
+        "measurability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "independent_geometry_required", "metric_scale_required",
+            "color_calibration_required", "required_region",
+            "min_effective_pixels_reference", "uncertainty_budget_reference"
+          ],
+          "properties": {
+            "independent_geometry_required": {"type": "boolean"},
+            "metric_scale_required": {"type": "boolean"},
+            "color_calibration_required": {"type": "boolean"},
+            "required_region": {"enum": ["whole_logo", "components", "logo_and_context", "specified_visible_region"]},
+            "min_effective_pixels_reference": {"type": ["string", "null"], "minLength": 1},
+            "uncertainty_budget_reference": {"type": ["string", "null"], "minLength": 1}
+          }
+        },
+        "tolerance": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/tolerance"}]},
+        "on_unmeasurable": {"const": "UNMEASURABLE"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
+          "then": {
+            "properties": {
+              "source": {"$ref": "#/$defs/approved_resource"},
+              "source_locator": {"type": "string", "minLength": 1},
+              "tolerance": {"$ref": "#/$defs/tolerance"},
+              "measurability": {
+                "properties": {
+                  "min_effective_pixels_reference": {"type": "string", "minLength": 1},
+                  "uncertainty_budget_reference": {"type": "string", "minLength": 1}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"unit": {"const": "mm"}}, "required": ["unit"]},
+          "then": {"properties": {"measurability": {"properties": {"metric_scale_required": {"const": true}}}}}
+        },
+        {
+          "if": {"properties": {"metric": {"const": "carrier_relative_angle"}}, "required": ["metric"]},
+          "then": {
+            "properties": {
+              "allowed_alignment": {"not": {"contains": {"const": "rotation"}}},
+              "measurability": {"properties": {"independent_geometry_required": {"const": true}}}
+            }
+          }
+        }
+      ]
+    }
+  }
+}
